@@ -36,7 +36,7 @@ void HCALDigitizer::init()
   mSiPMResponse.setRandomGenerator(&mRandomGenerator);
   mSiPMResponse.init();
 
-  // TODO WHEN WRITTEN: HGCROCResponse::init();
+  mHgcrocResponse.init(param);
 
   if (param.mDebugStream) {
     mDebugStream = std::make_unique<o2::utils::TreeStreamRedirector>("focalhdigitsDebug.root", "RECREATE");
@@ -127,14 +127,15 @@ std::map<int, HCALDigitizer::TowerSignal> HCALDigitizer::applyBoardCrosstalk(con
   auto& param = HCALSimParam::Instance();
   double xt = param.mBoardCrosstalk;
 
-  // When no crosstalk is considered in SimParam, return here to prevent the creation of unnecessary crosstalk-only digits that shouldn't be made
-  if (xt == 0) {
-    return meanPhotoelectronsXT;
-  }
 
   // First pass through tower map: reduce each tower's meanPe to account for the photoelectrons lost to crosstalk
   for (const auto& [towerID, tower] : meanPhotoelectrons) {
     meanPhotoelectronsXT[towerID].meanPeXT = (1 - 4 * xt) * tower.meanPe;
+  }
+
+  // When no crosstalk is considered in SimParam, return here to prevent the creation of unnecessary crosstalk-only digits that shouldn't be made
+  if (xt == 0) {
+    return meanPhotoelectronsXT;
   }
 
   for (const auto& [towerID, tower] : meanPhotoelectrons) {

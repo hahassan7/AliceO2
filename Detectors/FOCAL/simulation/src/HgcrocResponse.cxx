@@ -11,6 +11,7 @@
 
 #include "FOCALSimulation/HgcrocResponse.h"
 #include "FOCALSimulation/PadSimParam.h"
+#include "FOCALSimulation/HCALSimParam.h"
 #include <fairlogger/Logger.h>
 #include <TSystem.h>
 #include <TString.h>
@@ -71,7 +72,7 @@ void HgcrocResponse::init(const SimParam& pars)
 }
 
 template void HgcrocResponse::init<PadSimParam>(const PadSimParam&);
-// add HCAL here once it provides the same getters
+template void HgcrocResponse::init<HCALSimParam>(const HCALSimParam&);
 
 void HgcrocResponse::loadCalibLowRange(const std::string& filepath)
 {

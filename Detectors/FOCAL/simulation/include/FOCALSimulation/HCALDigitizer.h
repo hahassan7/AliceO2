@@ -24,6 +24,7 @@
 #include "DataFormatsFOCAL/MCLabel.h"
 #include "DataFormatsFOCAL/TriggerRecord.h"
 #include "FOCALBase/Geometry.h"
+#include "FOCALSimulation/HgcrocResponse.h"
 #include "FOCALSimulation/LabeledSDigit.h"
 #include "FOCALSimulation/SiPMResponse.h"
 #include "SimulationDataFormat/MCTruthContainer.h"
@@ -80,6 +81,7 @@ class HCALDigitizer
   const Geometry* mGeometry = nullptr;                           //! geometry (not owned)
   TRandom3 mRandomGenerator;                                     //! random genrator, shared by the SiPM and H2GCROC responses
   SiPMResponse mSiPMResponse;                                    ///< SiPM response
+  HgcrocResponse mHgcrocResponse;                                ///< H2GCROC response (shared with the pads)
   std::unique_ptr<o2::utils::TreeStreamRedirector> mDebugStream; //! focalhdigitsDebug.root, if HCALSimParam::mDebugStream
 
   std::vector<Digit> mDigits;                         //! digits of the timeframe
