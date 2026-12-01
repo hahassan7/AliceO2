@@ -40,6 +40,7 @@ class PadSimParam : public o2::conf::ConfigurableParamHelper<PadSimParam>
   float getCMNADC() const { return mCMNADC; }
   float getTOTSmear() const { return mTOTSmear; }
   float getTOAThreshold() const { return mTOAThreshold; }
+  unsigned int getCMNRandomSeed() const { return mCMNRandomSeed; }
   bool getReadoutAllSensors() const { return mReadoutAllSensors; }
   bool getUseBadChannels() const { return mUseBadChannels; }
   bool getDebugStream() const { return mDebugStream; }
@@ -69,6 +70,7 @@ class PadSimParam : public o2::conf::ConfigurableParamHelper<PadSimParam>
   float mCMNADC{4.5f};
   float mTOTSmear{2.0f};
   float mTOAThreshold{0.002f};
+  unsigned int mCMNRandomSeed{0}; // 0 = random seed (ROOT default), > 0 = fixed seed for reproducible studies
   bool mReadoutAllSensors{false};
   bool mUseBadChannels{false};
   bool mDebugStream{false};

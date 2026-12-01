@@ -12,9 +12,13 @@
 #ifndef ALICEO2_FOCAL_HGCROCRESPONSE_H_
 #define ALICEO2_FOCAL_HGCROCRESPONSE_H_
 
+#include "FOCALBase/Geometry.h"
+
 #include <vector>
 #include <string>
 #include <cstdint>
+
+#include <TRandom3.h>
 
 namespace o2
 {
@@ -60,6 +64,11 @@ class HgcrocResponse
     int mNAsics{0};
     int mNChannels{0};
     int mADCMax{0};
+    float mNoiseADC{0.f};
+    float mCMNADC{0.f};
+    float mTOTSmear{0.f};
+    float mTOAThreshold{0.f};
+    int mCMNRandomSeed{0};
     float mADCSlopeMin{0.f};
     float mADCSlopeMax{0.f};
     float mTOTSlopeMin{0.f};
@@ -74,11 +83,21 @@ class HgcrocResponse
     std::string mCalibFileHighRange;
   };
 
+  struct ChannelAddress {
+    int tbASIC = -1;   // test-beam ASIC for the channel
+    int channel = -1;  // channel number within test-beam ASIC
+    int cmnIndex = -1; // index into mCommonModeNoise: 2 * sensorIndex + half
+  };
+
   template <typename SimParam>
-  void init(const SimParam& pars);
+  void init(const SimParam& pars, const Geometry& geometry);
+  void startCollision();
+
   bool isInitialized() const { return mInitialized; }
   const std::vector<std::vector<ChannelCalib>>& getCalibParams() const { return mCalibParams; }
   const Config& getConfig() const { return mConfig; }
+  const std::vector<double>& getCommonModeNoise() const { return mCommonModeNoise; }
+  const std::vector<ChannelAddress>& getChannelLookup() const { return mChannelLookup; }
 
  private:
   void loadCalibLowRange(const std::string& filepath);
@@ -87,9 +106,14 @@ class HgcrocResponse
   void flagDeadTOTHalves();
   void regularizeBadCalibParams();
   void computeDerivedParams();
+  int buildPadChannelLookup(const Geometry& geometry);
+  int buildHCALChannelLookup(const Geometry& geometry);
 
   std::vector<std::vector<ChannelCalib>> mCalibParams;
   Config mConfig;
+  TRandom3 mRandomGenerator;
+  std::vector<double> mCommonModeNoise;       // one value per (ASIC, half), drawn in startCollision()
+  std::vector<ChannelAddress> mChannelLookup; // absID -> (calibration ASIC, channel, mCommonModeNoise index); vector indexed by absID
   bool mInitialized = false;
 };
 

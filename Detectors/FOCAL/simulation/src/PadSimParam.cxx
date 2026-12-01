@@ -36,6 +36,7 @@ void PadSimParam::PrintStream(std::ostream& stream) const
          << "\n FOCAL::PadSimParam::mCMNADC = " << mCMNADC
          << "\n FOCAL::PadSimParam::mTOTSmear = " << mTOTSmear
          << "\n FOCAL::PadSimParam::mTOAThreshold = " << mTOAThreshold
+         << "\n FOCAL::PadSimParam::mCMNRandomSeed = " << mCMNRandomSeed
          << "\n FOCAL::PadSimParam::mReadoutAllSensors = " << (mReadoutAllSensors ? "yes" : "no")
          << "\n FOCAL::PadSimParam::mUseBadChannels = " << (mUseBadChannels ? "yes" : "no")
          << "\n FOCAL::PadSimParam::mDebugStream = " << (mDebugStream ? "yes" : "no")

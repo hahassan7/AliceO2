@@ -11,6 +11,9 @@
 
 #include "FOCALSimulation/HgcrocResponse.h"
 #include "FOCALSimulation/PadSimParam.h"
+#include "FOCALSimulation/HCALSimParam.h"
+#include "FOCALReconstruction/PadMapper.h"
+#include "FOCALBase/PadIndex.h"
 #include <fairlogger/Logger.h>
 #include <TSystem.h>
 #include <TString.h>
@@ -18,6 +21,7 @@
 #include <fstream>
 #include <sstream>
 #include <filesystem>
+#include <type_traits>
 
 namespace o2
 {
@@ -25,7 +29,7 @@ namespace focal
 {
 
 template <typename SimParam>
-void HgcrocResponse::init(const SimParam& pars)
+void HgcrocResponse::init(const SimParam& pars, const Geometry& geometry)
 {
   mInitialized = false;
 
@@ -33,6 +37,11 @@ void HgcrocResponse::init(const SimParam& pars)
   mConfig.mNAsics = pars.mNAsics;
   mConfig.mNChannels = pars.mNChannels;
   mConfig.mADCMax = pars.mADCMax;
+  mConfig.mNoiseADC = pars.mNoiseADC;
+  mConfig.mCMNADC = pars.mCMNADC;
+  mConfig.mTOTSmear = pars.mTOTSmear;
+  mConfig.mTOAThreshold = pars.mTOAThreshold;
+  mConfig.mCMNRandomSeed = pars.mCMNRandomSeed;
   mConfig.mADCSlopeMin = pars.mADCSlopeMin;
   mConfig.mADCSlopeMax = pars.mADCSlopeMax;
   mConfig.mTOTSlopeMin = pars.mTOTSlopeMin;
@@ -46,6 +55,8 @@ void HgcrocResponse::init(const SimParam& pars)
   mConfig.mCalibFileHighRange = pars.mCalibFileHighRange;
   mConfig.mTOTBadHalfFraction = pars.mTOTBadHalfFraction;
 
+  mRandomGenerator.SetSeed(mConfig.mCMNRandomSeed);
+
   if (mConfig.mNAsics <= 0 || mConfig.mNChannels <= 0) {
     LOG(fatal) << "focal::HgcrocResponse: number of ASICs and channels must be positive";
   }
@@ -53,13 +64,15 @@ void HgcrocResponse::init(const SimParam& pars)
     LOG(fatal) << "focal::HgcrocResponse: number of channels per ASIC must be even (the ASIC is split in two halves)";
   }
 
-  mCalibParams.assign(mConfig.mNAsics, std::vector<ChannelCalib>(mConfig.mNChannels));
-
   TString lowRangeCalibData = mConfig.mCalibFileLowRange;
   gSystem->ExpandPathName(lowRangeCalibData);
   TString highRangeCalibData = mConfig.mCalibFileHighRange;
   gSystem->ExpandPathName(highRangeCalibData);
 
+  // sizing calibration array
+  mCalibParams.assign(mConfig.mNAsics, std::vector<ChannelCalib>(mConfig.mNChannels));
+
+  // loading and processing channel calibrations
   loadCalibLowRange(lowRangeCalibData.Data());
   loadCalibHighRange(highRangeCalibData.Data());
   validateCalibParams();
@@ -67,11 +80,22 @@ void HgcrocResponse::init(const SimParam& pars)
   regularizeBadCalibParams();
   computeDerivedParams();
 
+  // filling mChannelLookup
+  int nCMNGroups = 0;
+  if constexpr (std::is_same_v<SimParam, PadSimParam>) {
+    nCMNGroups = buildPadChannelLookup(geometry);
+  } else if constexpr (std::is_same_v<SimParam, HCALSimParam>) {
+    nCMNGroups = buildHCALChannelLookup(geometry);
+  }
+
+  // sizing mCommonModeNoise array
+  mCommonModeNoise.assign(nCMNGroups, 0.);
+
   mInitialized = true;
 }
 
-template void HgcrocResponse::init<PadSimParam>(const PadSimParam&);
-// add HCAL here once it provides the same getters
+template void HgcrocResponse::init<PadSimParam>(const PadSimParam&, const Geometry&);
+// add HCAL here once it provides the same parameters
 
 void HgcrocResponse::loadCalibLowRange(const std::string& filepath)
 {
@@ -396,6 +420,101 @@ void HgcrocResponse::computeDerivedParams()
       c.qSat = c.qLin + 2 * c.adcMargin / c.gain;
       c.qTOT = c.totLowerFitRange;
     }
+  }
+}
+
+// PADS: fills mChannelLookup; returns the number of Common Mode Noise groups
+int HgcrocResponse::buildPadChannelLookup(const Geometry& geometry)
+{
+  PadMapper padMapper;
+  const int nChannelsPerHalf = PadMapper::NCHANNELS / 2;
+
+  if (mConfig.mNChannels != static_cast<int>(PadMapper::NCHANNELS)) {
+    LOG(fatal) << "focal::HgcrocResponse: number of channels per ASIC from PadMapper does not match PadSimParam.mNChannels";
+  }
+
+  const PadIndex padIndex = geometry.getPadIndex();
+
+  // Importing FoCal-E geometry:
+  const int nLayers = padIndex.getNLayers();       // all FoCal-E layers, pixel layers included
+  const int nPadsX = padIndex.getNPadsXInSensor(); // pads per sensor along x (9)
+  const int nPadsY = padIndex.getNPadsYInSensor(); // pads per sensor along y (8)
+  if (padIndex.getNChannels() == 0 || nPadsX == 0 || nPadsY == 0) {
+    LOG(fatal) << "focal::HgcrocResponse: PadIndex from the geometry is not configured";
+  }
+  // sensors tile the global (row, col) grid of a layer in blocks of nPadsY x nPadsX pads (see PadIndex)
+  const int nSensorsXInLayer = padIndex.getNCols() / nPadsX;
+  const int nSensorsYInLayer = padIndex.getNRows() / nPadsY;
+
+  // calculating the number of pad layers in the detector
+  int nPadLayers = 0;
+  for (int layer = 0; layer < nLayers; ++layer) {
+    if (!geometry.isPixelLayer(layer)) {
+      ++nPadLayers;
+    }
+  }
+
+  // checking configuration for consistency
+  if (nPadLayers > mConfig.mNAsics) {
+    LOG(fatal) << "focal::HgcrocResponse: " << nPadLayers << " pad layers in the geometry, but only "
+               << mConfig.mNAsics << " test-beam calibrated ASICs";
+  }
+
+  // filling mChannelLookup
+  mChannelLookup.assign(padIndex.getNChannels(), ChannelAddress{});
+  for (int absID = 0; absID < padIndex.getNChannels(); ++absID) {
+    const auto [layer, row, col] = padIndex.getLayerRowColFromIndex(absID);
+
+    if (geometry.isPixelLayer(layer)) {
+      continue;
+    }
+    // corresponding test-beam ASIC
+    int tbASIC = layer;
+    for (int l = 0; l < layer; ++l) {
+      if (geometry.isPixelLayer(l)) {
+        --tbASIC;
+      }
+    }
+
+    const auto loc = padIndex.getPadLocation(layer, row, col);
+
+    // channel in test-beam ASIC
+    const int channel = padMapper.getChannelID(nPadsY - 1 - loc.padY, loc.padX);
+
+    // index to mCommonModeNoise array
+    const int half = (channel < nChannelsPerHalf) ? 0 : 1;
+    const int sensorRow = row / nPadsY;
+    const int sensorCol = col / nPadsX;
+    const int padLayer = tbASIC;
+    const int sensorIndex = padLayer * (nSensorsYInLayer * nSensorsXInLayer) + sensorRow * nSensorsXInLayer + sensorCol;
+    const int cmnIndex = 2 * sensorIndex + half;
+
+    mChannelLookup[absID].tbASIC = tbASIC;
+    mChannelLookup[absID].channel = channel;
+    mChannelLookup[absID].cmnIndex = cmnIndex;
+  }
+
+  const int nSensorsPerLayer = nSensorsXInLayer * nSensorsYInLayer;
+  const int nPadSensors = nPadLayers * nSensorsPerLayer;
+
+  return 2 * nPadSensors; // number of ASIC halves (CMN groups)
+}
+
+// TO DO: implement HCAL version
+int HgcrocResponse::buildHCALChannelLookup(const Geometry& /*geometry*/)
+{
+  LOG(fatal) << "focal::HgcrocResponse: HCAL channel mapping not implemented yet";
+  return 0;
+}
+
+// for each collision, draw CMN for all ASIC-halves
+void HgcrocResponse::startCollision()
+{
+  if (!mInitialized) {
+    LOG(fatal) << "focal::HgcrocResponse: init() must be called before startCollision()";
+  }
+  for (double& cmn : mCommonModeNoise) {
+    cmn = mRandomGenerator.Gaus(0., mConfig.mCMNADC);
   }
 }
 
