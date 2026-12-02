@@ -28,7 +28,7 @@ namespace focal
 class HgcrocResponse
 {
  public:
-  // container for the calibration parameters of each pad
+  // container for the calibration parameters per calibration channel
   struct ChannelCalib {
     double adcConst = 0;          // ADC fit constant
     double adcSlope = 0;          // ADC fit slope
@@ -64,11 +64,14 @@ class HgcrocResponse
     int mNAsics{0};
     int mNChannels{0};
     int mADCMax{0};
+    int mTOTMax{0};
     float mNoiseADC{0.f};
     float mCMNADC{0.f};
     float mTOTSmear{0.f};
     float mTOAThreshold{0.f};
-    int mCMNRandomSeed{0};
+    float mTOTTransitionLow{0.f};
+    float mTOTTransitionHigh{0.f};
+    unsigned int mRandomSeed{0};
     float mADCSlopeMin{0.f};
     float mADCSlopeMax{0.f};
     float mTOTSlopeMin{0.f};
@@ -89,11 +92,23 @@ class HgcrocResponse
     int cmnIndex = -1; // index into mCommonModeNoise: 2 * sensorIndex + half
   };
 
+  struct ChannelData {
+    int adc = 0;
+    int tot = 0;             // 0 = no ToT, otherwise 1 <= ToT <= 4095 (4095 = overflow)
+    int toa = 0;             // for now, ToA = 1 if above threshold, 0 otherwise
+    uint8_t flags = 0;       // bit 0: ToT present, bit 1: ADC saturated
+    double noisyCharge = 0.; // charge + noise used in the calculations, for debugging
+  };
+
   template <typename SimParam>
   void init(const SimParam& pars, const Geometry& geometry);
   void startCollision();
+  ChannelData simulateResponse(int absID, double charge); // charge -> (ADC, ToT, ToA, flag, noisyCharge) for channel absID
+  double getCharge(int absID, int adc, int tot) const;    // (adc, tot) -> charge in pC for channel absID;
+                                                          // lower limit if ADC saturated without ToT, or ToT overflow
 
   bool isInitialized() const { return mInitialized; }
+  bool isCollisionStarted() const { return mIsCollisionStarted; }
   const std::vector<std::vector<ChannelCalib>>& getCalibParams() const { return mCalibParams; }
   const Config& getConfig() const { return mConfig; }
   const std::vector<double>& getCommonModeNoise() const { return mCommonModeNoise; }
@@ -108,6 +123,9 @@ class HgcrocResponse
   void computeDerivedParams();
   int buildPadChannelLookup(const Geometry& geometry);
   int buildHCALChannelLookup(const Geometry& geometry);
+  int simulateADC(int tbASIC, int channel, double charge, double cmn);
+  int simulateTOT(int tbASIC, int channel, double charge);
+  int simulateTOA(double charge);
 
   std::vector<std::vector<ChannelCalib>> mCalibParams;
   Config mConfig;
@@ -115,6 +133,7 @@ class HgcrocResponse
   std::vector<double> mCommonModeNoise;       // one value per (ASIC, half), drawn in startCollision()
   std::vector<ChannelAddress> mChannelLookup; // absID -> (calibration ASIC, channel, mCommonModeNoise index); vector indexed by absID
   bool mInitialized = false;
+  bool mIsCollisionStarted = false;
 };
 
 } // namespace focal
