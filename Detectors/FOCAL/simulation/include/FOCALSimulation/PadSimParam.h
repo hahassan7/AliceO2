@@ -40,6 +40,7 @@ class PadSimParam : public o2::conf::ConfigurableParamHelper<PadSimParam>
   float getCMNADC() const { return mCMNADC; }
   float getTOTSmear() const { return mTOTSmear; }
   float getTOAThreshold() const { return mTOAThreshold; }
+  unsigned int getRandomSeed() const { return mRandomSeed; }
   bool getReadoutAllSensors() const { return mReadoutAllSensors; }
   bool getUseBadChannels() const { return mUseBadChannels; }
   bool getDebugStream() const { return mDebugStream; }
@@ -47,6 +48,7 @@ class PadSimParam : public o2::conf::ConfigurableParamHelper<PadSimParam>
   int getNAsics() const { return mNAsics; }
   int getNChannels() const { return mNChannels; }
   int getADCMax() const { return mADCMax; }
+  int getTOTMax() const { return mTOTMax; }
 
   float getADCSlopeMin() const { return mADCSlopeMin; }
   float getADCSlopeMax() const { return mADCSlopeMax; }
@@ -69,6 +71,7 @@ class PadSimParam : public o2::conf::ConfigurableParamHelper<PadSimParam>
   float mCMNADC{4.5f};
   float mTOTSmear{2.0f};
   float mTOAThreshold{0.002f};
+  unsigned int mRandomSeed{0}; // 0 = random seed (ROOT default), > 0 = fixed seed for reproducible studies
   bool mReadoutAllSensors{false};
   bool mUseBadChannels{false};
   bool mDebugStream{false};
@@ -76,6 +79,7 @@ class PadSimParam : public o2::conf::ConfigurableParamHelper<PadSimParam>
   int mNAsics{18}; // test-beam 2023 setup
   int mNChannels{72};
   int mADCMax{1023}; // 10-bit ADC
+  int mTOTMax{4095};
 
   // sanity windows for the calibration fits (from the test-beam analysis)
   float mADCSlopeMin{2500.f};

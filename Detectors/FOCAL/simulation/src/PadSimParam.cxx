@@ -36,12 +36,14 @@ void PadSimParam::PrintStream(std::ostream& stream) const
          << "\n FOCAL::PadSimParam::mCMNADC = " << mCMNADC
          << "\n FOCAL::PadSimParam::mTOTSmear = " << mTOTSmear
          << "\n FOCAL::PadSimParam::mTOAThreshold = " << mTOAThreshold
+         << "\n FOCAL::PadSimParam::mRandomSeed = " << mRandomSeed
          << "\n FOCAL::PadSimParam::mReadoutAllSensors = " << (mReadoutAllSensors ? "yes" : "no")
          << "\n FOCAL::PadSimParam::mUseBadChannels = " << (mUseBadChannels ? "yes" : "no")
          << "\n FOCAL::PadSimParam::mDebugStream = " << (mDebugStream ? "yes" : "no")
          << "\n FOCAL::PadSimParam::mNAsics = " << mNAsics
          << "\n FOCAL::PadSimParam::mNChannels = " << mNChannels
          << "\n FOCAL::PadSimParam::mADCMax = " << mADCMax
+         << "\n FOCAL::PadSimParam::mTOTMax = " << mTOTMax
          << "\n FOCAL::PadSimParam::mADCSlopeMin = " << mADCSlopeMin
          << "\n FOCAL::PadSimParam::mADCSlopeMax = " << mADCSlopeMax
          << "\n FOCAL::PadSimParam::mTOTSlopeMin = " << mTOTSlopeMin
