@@ -12,8 +12,6 @@
 #ifndef ALICEO2_FOCAL_HGCROCRESPONSE_H_
 #define ALICEO2_FOCAL_HGCROCRESPONSE_H_
 
-#include "FOCALBase/Geometry.h"
-
 #include <vector>
 #include <string>
 #include <cstdint>
@@ -24,6 +22,8 @@ namespace o2
 {
 namespace focal
 {
+
+class Geometry;
 
 class HgcrocResponse
 {
@@ -127,13 +127,13 @@ class HgcrocResponse
   int simulateTOT(int tbASIC, int channel, double charge);
   int simulateTOA(double charge);
 
-  std::vector<std::vector<ChannelCalib>> mCalibParams;
-  Config mConfig;
-  TRandom3 mRandomGenerator;
-  std::vector<double> mCommonModeNoise;       // one value per (ASIC, half), drawn in startCollision()
-  std::vector<ChannelAddress> mChannelLookup; // absID -> (calibration ASIC, channel, mCommonModeNoise index); vector indexed by absID
-  bool mInitialized = false;
-  bool mIsCollisionStarted = false;
+  std::vector<std::vector<ChannelCalib>> mCalibParams; //! calibration constants per (test-beam ASIC, channel)
+  Config mConfig;                                      //! configuration imported from PadSimParam or HCALSimParam in init()
+  TRandom3 mRandomGenerator;                           //! random generator
+  std::vector<double> mCommonModeNoise;                //! one value per (ASIC, half), drawn in startCollision()
+  std::vector<ChannelAddress> mChannelLookup;          //! absID -> (calibration ASIC, channel, mCommonModeNoise index); vector indexed by absID
+  bool mInitialized = false;                           //! init() has been called
+  bool mIsCollisionStarted = false;                    //! startCollision() called since init()
 };
 
 } // namespace focal

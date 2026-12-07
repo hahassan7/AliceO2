@@ -9,6 +9,7 @@
 // granted to it by virtue of its status as an Intergovernmental Organization
 // or submit itself to any jurisdiction.
 
+#include "FOCALBase/Geometry.h"
 #include "FOCALSimulation/HgcrocResponse.h"
 #include "FOCALSimulation/PadSimParam.h"
 #include "FOCALSimulation/HCALSimParam.h"
@@ -101,7 +102,7 @@ void HgcrocResponse::init(const SimParam& pars, const Geometry& geometry)
 }
 
 template void HgcrocResponse::init<PadSimParam>(const PadSimParam&, const Geometry&);
-// add HCAL here once it provides the same parameters
+// add HCAL here once it provides the same parameters, and implement buildHCALChannelLookup()
 
 void HgcrocResponse::loadCalibLowRange(const std::string& filepath)
 {
@@ -485,7 +486,7 @@ int HgcrocResponse::buildPadChannelLookup(const Geometry& geometry)
     // position on the global grid of the layer
     const auto [layer, row, col] = padIndex.getLayerRowColFromIndex(absID);
 
-    // channel in test-beam ASIC
+    // channel in test-beam ASIC; PadMapper's "col" (8) is our pad row from the top, its "row" (9) is our padX
     const int channel = padMapper.getChannelID(nPadsY - 1 - loc.padY, loc.padX);
 
     // calculating unique index to mCommonModeNoise array
@@ -524,6 +525,8 @@ void HgcrocResponse::startCollision()
     cmn = mRandomGenerator.Gaus(0., mConfig.mCMNADC);
   }
 
+  // set here and only reset by init(), not between collisions: simulateResponse() only checks that
+  // startCollision() was called at least once since init(); calling it once per collision is up to the caller
   mIsCollisionStarted = true;
 }
 
