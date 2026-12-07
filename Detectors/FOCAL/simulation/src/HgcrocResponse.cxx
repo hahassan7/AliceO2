@@ -556,8 +556,8 @@ HgcrocResponse::ChannelData HgcrocResponse::simulateResponse(int absID, double c
   if (tot > 0) {
     flag |= 1 << 0; // ToT present
   }
-  if (adc >= mConfig.mADCMax) {
-    flag |= 1 << 1; // ADC saturated
+  if (adc >= mConfig.mADCMax && tot == 0) {
+    flag |= 1 << 1; // ADC saturated with no ToT
   }
 
   return HgcrocResponse::ChannelData{adc, tot, toa, flag, noisyCharge};
