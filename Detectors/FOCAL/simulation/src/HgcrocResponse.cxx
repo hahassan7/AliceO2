@@ -579,7 +579,7 @@ int HgcrocResponse::simulateADC(int tbASIC, int channel, double charge, double c
     const double x = charge - qLin;
     adcSignal = gain * qLin + gain * x - gain * x * x / (2 * (qSat - qLin));
   } else {
-    adcSignal = mConfig.mADCMax - adcConst;
+    return mConfig.mADCMax;
   }
 
   const double adc = adcSignal + adcConst + cmn;
