@@ -16,7 +16,7 @@
 #include <string>
 #include <cstdint>
 
-#include <TRandom3.h>
+class TRandom;
 
 namespace o2
 {
@@ -71,7 +71,6 @@ class HgcrocResponse
     float mTOAThreshold{0.f};
     float mTOTTransitionLow{0.f};
     float mTOTTransitionHigh{0.f};
-    unsigned int mRandomSeed{0};
     float mADCSlopeMin{0.f};
     float mADCSlopeMax{0.f};
     float mTOTSlopeMin{0.f};
@@ -113,6 +112,8 @@ class HgcrocResponse
   const Config& getConfig() const { return mConfig; }
   const std::vector<double>& getCommonModeNoise() const { return mCommonModeNoise; }
   const std::vector<ChannelAddress>& getChannelLookup() const { return mChannelLookup; }
+  TRandom* getRandomGenerator() const;
+  void setRandomGenerator(TRandom* randomGenerator) { mRandomGenerator = randomGenerator; }
 
  private:
   void loadCalibLowRange(const std::string& filepath);
@@ -129,7 +130,7 @@ class HgcrocResponse
 
   std::vector<std::vector<ChannelCalib>> mCalibParams; //! calibration constants per (test-beam ASIC, channel)
   Config mConfig;                                      //! configuration imported from PadSimParam or HCALSimParam in init()
-  TRandom3 mRandomGenerator;                           //! random generator
+  TRandom* mRandomGenerator = nullptr;                 //! not owned, may be null: always use getRandomGenerator() (falls back to gRandom if not set)
   std::vector<double> mCommonModeNoise;                //! one value per (ASIC, half), drawn in startCollision()
   std::vector<ChannelAddress> mChannelLookup;          //! absID -> (calibration ASIC, channel, mCommonModeNoise index); vector indexed by absID
   bool mInitialized = false;                           //! init() has been called

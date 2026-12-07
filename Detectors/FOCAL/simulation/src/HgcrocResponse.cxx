@@ -18,6 +18,7 @@
 #include <fairlogger/Logger.h>
 #include <TSystem.h>
 #include <TString.h>
+#include <TRandom.h>
 
 #include <fstream>
 #include <sstream>
@@ -30,6 +31,12 @@ namespace o2
 {
 namespace focal
 {
+
+TRandom* HgcrocResponse::getRandomGenerator() const
+{
+  // if mRandomGenerator was set, use it; else, default to gRandom:
+  return mRandomGenerator ? mRandomGenerator : gRandom;
+}
 
 template <typename SimParam>
 void HgcrocResponse::init(const SimParam& pars, const Geometry& geometry)
@@ -47,7 +54,6 @@ void HgcrocResponse::init(const SimParam& pars, const Geometry& geometry)
   mConfig.mTOAThreshold = pars.mTOAThreshold;
   mConfig.mTOTTransitionLow = pars.mTOTTransitionLow;
   mConfig.mTOTTransitionHigh = pars.mTOTTransitionHigh;
-  mConfig.mRandomSeed = pars.mRandomSeed;
   mConfig.mADCSlopeMin = pars.mADCSlopeMin;
   mConfig.mADCSlopeMax = pars.mADCSlopeMax;
   mConfig.mTOTSlopeMin = pars.mTOTSlopeMin;
@@ -60,8 +66,6 @@ void HgcrocResponse::init(const SimParam& pars, const Geometry& geometry)
   mConfig.mCalibFileLowRange = pars.mCalibFileLowRange;
   mConfig.mCalibFileHighRange = pars.mCalibFileHighRange;
   mConfig.mTOTBadHalfFraction = pars.mTOTBadHalfFraction;
-
-  mRandomGenerator.SetSeed(mConfig.mRandomSeed);
 
   if (mConfig.mNAsics <= 0 || mConfig.mNChannels <= 0) {
     LOG(fatal) << "focal::HgcrocResponse: number of ASICs and channels must be positive";
@@ -521,8 +525,11 @@ void HgcrocResponse::startCollision()
   if (!mInitialized) {
     LOG(fatal) << "focal::HgcrocResponse: init() must be called before startCollision()";
   }
+
+  TRandom* randomGenerator = getRandomGenerator();
+
   for (double& cmn : mCommonModeNoise) {
-    cmn = mRandomGenerator.Gaus(0., mConfig.mCMNADC);
+    cmn = randomGenerator->Gaus(0., mConfig.mCMNADC);
   }
 
   // set here and only reset by init(), not between collisions: simulateResponse() only checks that
@@ -549,7 +556,9 @@ HgcrocResponse::ChannelData HgcrocResponse::simulateResponse(int absID, double c
   const double adcGain = mCalibParams[tbASIC][channel].gain;
   const double cmn = mCommonModeNoise[cmnIndex];
 
-  const double noisyCharge = charge + mRandomGenerator.Gaus(0, mConfig.mNoiseADC / adcGain);
+  TRandom* randomGenerator = getRandomGenerator();
+
+  const double noisyCharge = charge + randomGenerator->Gaus(0, mConfig.mNoiseADC / adcGain);
 
   const int adc = simulateADC(tbASIC, channel, noisyCharge, cmn);
   const int tot = simulateTOT(tbASIC, channel, noisyCharge);
@@ -622,7 +631,9 @@ int HgcrocResponse::simulateTOT(int tbASIC, int channel, double charge)
     totSignal = totHigh(charge);
   }
 
-  const double tot = totSignal + mRandomGenerator.Gaus(0, mConfig.mTOTSmear);
+  TRandom* randomGenerator = getRandomGenerator();
+
+  const double tot = totSignal + randomGenerator->Gaus(0, mConfig.mTOTSmear);
   return std::clamp(static_cast<int>(std::round(tot)), 1, mConfig.mTOTMax);
 }
 
