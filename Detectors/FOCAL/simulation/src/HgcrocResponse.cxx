@@ -626,6 +626,8 @@ int HgcrocResponse::simulateTOT(int tbASIC, int channel, double charge)
   if (charge < transitionLow) {
     totSignal = totLow(charge);
   } else if (charge < transitionHigh) {
+    // no calibration data between transitionLow and transitionHigh (by default 0.5 and 2.0 pC): neither
+    // charge-injection scan covers this range, so we assume a straight line joining the low- and high-range fits
     totSignal = totLow(transitionLow) + (totHigh(transitionHigh) - totLow(transitionLow)) * (charge - transitionLow) / (transitionHigh - transitionLow);
   } else {
     totSignal = totHigh(charge);
