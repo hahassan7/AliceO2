@@ -137,7 +137,7 @@ class HgcrocResponse
   Config mConfig;                                      //! configuration imported from PadSimParam or HCALSimParam in init()
   TRandom* mRandomGenerator = nullptr;                 //! not owned, may be null: always use getRandomGenerator() (falls back to gRandom if not set)
   std::vector<double> mCommonModeNoise;                //! one value per (ASIC, half), drawn in startCollision()
-  std::vector<ChannelAddress> mChannelLookup;          //! index -> (calibration ASIC, channel, mCommonModeNoise index
+  std::vector<ChannelAddress> mChannelLookup;          //! index -> (calibration ASIC, channel, mCommonModeNoise index)
   bool mInitialized = false;                           //! init() has been called
   bool mIsCollisionStarted = false;                    //! startCollision() called since init()
 };

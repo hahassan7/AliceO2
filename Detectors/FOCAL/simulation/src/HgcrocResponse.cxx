@@ -9,8 +9,8 @@
 // granted to it by virtue of its status as an Intergovernmental Organization
 // or submit itself to any jurisdiction.
 
-#include "FOCALBase/Geometry.h"
 #include "FOCALSimulation/HgcrocResponse.h"
+#include "FOCALBase/Geometry.h"
 #include "FOCALSimulation/PadSimParam.h"
 #include "FOCALSimulation/HCALSimParam.h"
 #include "FOCALReconstruction/PadMapper.h"
