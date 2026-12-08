@@ -49,11 +49,11 @@ class HgcrocResponse
     double qTOT = 0;      // charge at which TOT starts
 
     bool seenLow = false, seenHigh = false; // calibration found in each file
-    uint16_t badFitMask = 0;                // which groups of fit parameters are bad (replaced by mean of good channels)
+    uint8_t badFitMask = 0;                 // which groups of fit parameters are bad (replaced by mean of good channels)
   };
 
   // bits used to set ChannelCalib::badFitMask, one per group of fit parameters
-  enum BadCalibBits : uint16_t {
+  enum BadCalibBits : uint8_t {
     BadADCFit = 1 << 0,
     BadTOTLowFit = 1 << 1,
     BadTOTHighFit = 1 << 2
@@ -97,6 +97,11 @@ class HgcrocResponse
     int toa = 0;             // for now, ToA = 1 if above threshold, 0 otherwise
     uint8_t flags = 0;       // bit 0: ToT present, bit 1: ADC saturated
     double noisyCharge = 0.; // charge + noise used in the calculations, for debugging
+  };
+
+  enum ResponseFlags : uint8_t {
+    kTOTPresent = 1 << 0,  // ToT present (tot > 0)
+    kADCSaturated = 1 << 1 // ADC saturated without ToT (adc == ADC max and tot == 0)
   };
 
   template <typename SimParam>

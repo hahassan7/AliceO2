@@ -282,7 +282,7 @@ void HgcrocResponse::validateCalibParams()
 void HgcrocResponse::flagDeadTOTHalves()
 {
   const int nChannelsHalf = mConfig.mNChannels / 2;
-  const uint16_t badTOTBit = BadTOTLowFit | BadTOTHighFit;
+  const uint8_t badTOTBit = BadTOTLowFit | BadTOTHighFit;
 
   for (int asic = 0; asic < mConfig.mNAsics; ++asic) {
     for (int half = 0; half < 2; ++half) {
@@ -324,7 +324,7 @@ void HgcrocResponse::regularizeBadCalibParams()
   const int nChannelsHalf = mConfig.mNChannels / 2;
 
   // fills 'mean' vector with mean of fit parameters over the good channels in [firstAsic, lastAsic) x [firstChannel, lastChannel); returns nGood
-  auto meanOverGood = [this](uint16_t bit, const std::vector<Param>& fitParams, int firstAsic, int lastAsic,
+  auto meanOverGood = [this](uint8_t bit, const std::vector<Param>& fitParams, int firstAsic, int lastAsic,
                              int firstChannel, int lastChannel, std::vector<double>& mean) {
     mean.assign(fitParams.size(), 0.);
     int nGood = 0;
@@ -353,7 +353,7 @@ void HgcrocResponse::regularizeBadCalibParams()
     return nGood;
   };
 
-  auto regularizeGroup = [&](int asic, int half, uint16_t bit, const std::vector<Param>& fitParams, const std::string& fitGroup) {
+  auto regularizeGroup = [&](int asic, int half, uint8_t bit, const std::vector<Param>& fitParams, const std::string& fitGroup) {
     const int firstChannel = half * nChannelsHalf;
     const int lastChannel = firstChannel + nChannelsHalf;
 
@@ -566,10 +566,10 @@ HgcrocResponse::ChannelData HgcrocResponse::simulateResponse(int index, double c
   uint8_t flag = 0;
 
   if (tot > 0) {
-    flag |= 1 << 0; // ToT present
+    flag |= kTOTPresent;
   }
   if (adc >= mConfig.mADCMax && tot == 0) {
-    flag |= 1 << 1; // ADC saturated with no ToT
+    flag |= kADCSaturated;
   }
 
   return HgcrocResponse::ChannelData{adc, tot, toa, flag, noisyCharge};
