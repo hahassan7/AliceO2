@@ -472,9 +472,9 @@ int HgcrocResponse::buildPadChannelLookup(const Geometry& geometry)
 
   // filling mChannelLookup
   mChannelLookup.assign(padIndex.getNChannels(), ChannelAddress{});
-  for (int absID = 0; absID < padIndex.getNChannels(); ++absID) {
+  for (int index = 0; index < padIndex.getNChannels(); ++index) {
     // position inside the sensor
-    const auto loc = padIndex.getPadLocation(absID);
+    const auto loc = padIndex.getPadLocation(index);
 
     if (geometry.isPixelLayer(loc.layer)) {
       continue;
@@ -488,7 +488,7 @@ int HgcrocResponse::buildPadChannelLookup(const Geometry& geometry)
     }
 
     // position on the global grid of the layer
-    const auto [layer, row, col] = padIndex.getLayerRowColFromIndex(absID);
+    const auto [layer, row, col] = padIndex.getLayerRowColFromIndex(index);
 
     // channel in test-beam ASIC; PadMapper's "col" (8) is our pad row from the top, its "row" (9) is our padX
     const int channel = padMapper.getChannelID(nPadsY - 1 - loc.padY, loc.padX);
@@ -501,9 +501,9 @@ int HgcrocResponse::buildPadChannelLookup(const Geometry& geometry)
     const int sensorIndex = padLayer * (nSensorsYInLayer * nSensorsXInLayer) + sensorRow * nSensorsXInLayer + sensorCol;
     const int cmnIndex = 2 * sensorIndex + half;
 
-    mChannelLookup[absID].tbASIC = tbASIC;
-    mChannelLookup[absID].channel = channel;
-    mChannelLookup[absID].cmnIndex = cmnIndex;
+    mChannelLookup[index].tbASIC = tbASIC;
+    mChannelLookup[index].channel = channel;
+    mChannelLookup[index].cmnIndex = cmnIndex;
   }
 
   const int nSensorsPerLayer = nSensorsXInLayer * nSensorsYInLayer;
@@ -537,19 +537,19 @@ void HgcrocResponse::startCollision()
   mIsCollisionStarted = true;
 }
 
-HgcrocResponse::ChannelData HgcrocResponse::simulateResponse(int absID, double charge)
+HgcrocResponse::ChannelData HgcrocResponse::simulateResponse(int index, double charge)
 {
   if (!mIsCollisionStarted) {
     LOG(fatal) << "focal::HgcrocResponse: startCollision() must be called before simulateResponse()";
   }
-  if (absID < 0 || absID >= static_cast<int>(mChannelLookup.size())) {
-    LOG(fatal) << "focal::HgcrocResponse: out-of-range call for absID " << absID;
+  if (index < 0 || index >= static_cast<int>(mChannelLookup.size())) {
+    LOG(fatal) << "focal::HgcrocResponse: out-of-range call for index " << index;
   }
-  if (mChannelLookup[absID].tbASIC < 0) {
-    LOG(fatal) << "focal::HgcrocResponse: absID " << absID << " is not mapped to a test-beam calibration channel (pixel layer?)";
+  if (mChannelLookup[index].tbASIC < 0) {
+    LOG(fatal) << "focal::HgcrocResponse: index " << index << " is not mapped to a test-beam calibration channel (pixel layer?)";
   }
 
-  const auto& chAddress = mChannelLookup[absID];
+  const auto& chAddress = mChannelLookup[index];
   const int tbASIC = chAddress.tbASIC;
   const int channel = chAddress.channel;
   const int cmnIndex = chAddress.cmnIndex;
@@ -645,16 +645,16 @@ int HgcrocResponse::simulateTOA(double charge)
   return 0;
 }
 
-double HgcrocResponse::getCharge(int absID, int adc, int tot) const
+double HgcrocResponse::getCharge(int index, int adc, int tot) const
 {
-  if (absID < 0 || absID >= static_cast<int>(mChannelLookup.size())) {
-    LOG(fatal) << "focal::HgcrocResponse: out-of-range call for absID " << absID;
+  if (index < 0 || index >= static_cast<int>(mChannelLookup.size())) {
+    LOG(fatal) << "focal::HgcrocResponse: out-of-range call for index " << index;
   }
-  if (mChannelLookup[absID].tbASIC < 0) {
-    LOG(fatal) << "focal::HgcrocResponse: absID " << absID << " is not mapped to a test-beam calibration channel (pixel layer?)";
+  if (mChannelLookup[index].tbASIC < 0) {
+    LOG(fatal) << "focal::HgcrocResponse: index " << index << " is not mapped to a test-beam calibration channel (pixel layer?)";
   }
 
-  const auto& chAddress = mChannelLookup[absID];
+  const auto& chAddress = mChannelLookup[index];
   const int tbASIC = chAddress.tbASIC;
   const int channel = chAddress.channel;
 

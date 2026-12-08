@@ -102,8 +102,8 @@ class HgcrocResponse
   template <typename SimParam>
   void init(const SimParam& pars, const Geometry& geometry);
   void startCollision();
-  ChannelData simulateResponse(int absID, double charge); // charge -> (ADC, ToT, ToA, flag, noisyCharge) for channel absID
-  double getCharge(int absID, int adc, int tot) const;    // (adc, tot) -> charge in pC for channel absID;
+  ChannelData simulateResponse(int index, double charge); // charge -> (ADC, ToT, ToA, flag, noisyCharge) for channel index
+  double getCharge(int index, int adc, int tot) const;    // (adc, tot) -> charge in pC for channel index;
                                                           // lower limit if ADC saturated without ToT, or ToT overflow
 
   bool isInitialized() const { return mInitialized; }
@@ -132,7 +132,7 @@ class HgcrocResponse
   Config mConfig;                                      //! configuration imported from PadSimParam or HCALSimParam in init()
   TRandom* mRandomGenerator = nullptr;                 //! not owned, may be null: always use getRandomGenerator() (falls back to gRandom if not set)
   std::vector<double> mCommonModeNoise;                //! one value per (ASIC, half), drawn in startCollision()
-  std::vector<ChannelAddress> mChannelLookup;          //! absID -> (calibration ASIC, channel, mCommonModeNoise index); vector indexed by absID
+  std::vector<ChannelAddress> mChannelLookup;          //! index -> (calibration ASIC, channel, mCommonModeNoise index
   bool mInitialized = false;                           //! init() has been called
   bool mIsCollisionStarted = false;                    //! startCollision() called since init()
 };
