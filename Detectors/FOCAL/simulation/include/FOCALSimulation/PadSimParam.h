@@ -47,6 +47,7 @@ class PadSimParam : public o2::conf::ConfigurableParamHelper<PadSimParam>
   int getNAsics() const { return mNAsics; }
   int getNChannels() const { return mNChannels; }
   int getADCMax() const { return mADCMax; }
+  int getTOTMax() const { return mTOTMax; }
 
   float getADCSlopeMin() const { return mADCSlopeMin; }
   float getADCSlopeMax() const { return mADCSlopeMax; }
@@ -76,6 +77,7 @@ class PadSimParam : public o2::conf::ConfigurableParamHelper<PadSimParam>
   int mNAsics{18}; // test-beam 2023 setup
   int mNChannels{72};
   int mADCMax{1023}; // 10-bit ADC
+  int mTOTMax{4095};
 
   // sanity windows for the calibration fits (from the test-beam analysis)
   float mADCSlopeMin{2500.f};
