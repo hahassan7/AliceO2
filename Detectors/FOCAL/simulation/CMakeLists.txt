@@ -18,7 +18,7 @@ o2_add_library(FOCALSimulation
     src/HCALDigitizer.cxx
     src/PadSimParam.cxx
     src/HgcrocResponse.cxx
-    PUBLIC_LINK_LIBRARIES ROOT::TreePlayer O2::FOCALBase O2::DetectorsBase O2::SimConfig O2::SimulationDataFormat O2::Headers O2::DataFormatsFOCAL
+    PUBLIC_LINK_LIBRARIES ROOT::TreePlayer O2::FOCALBase O2::DetectorsBase O2::SimConfig O2::SimulationDataFormat O2::Headers O2::DataFormatsFOCAL O2::FOCALReconstruction
     AliceO2::InfoLogger
     Microsoft.GSL::GSL)
 

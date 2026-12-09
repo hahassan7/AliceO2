@@ -16,15 +16,19 @@
 #include <string>
 #include <cstdint>
 
+class TRandom;
+
 namespace o2
 {
 namespace focal
 {
 
+class Geometry;
+
 class HgcrocResponse
 {
  public:
-  // container for the calibration parameters of each pad
+  // container for the calibration parameters per calibration channel
   struct ChannelCalib {
     double adcConst = 0;          // ADC fit constant
     double adcSlope = 0;          // ADC fit slope
@@ -45,11 +49,11 @@ class HgcrocResponse
     double qTOT = 0;      // charge at which TOT starts
 
     bool seenLow = false, seenHigh = false; // calibration found in each file
-    uint16_t badFitMask = 0;                // which groups of fit parameters are bad (replaced by mean of good channels)
+    uint8_t badFitMask = 0;                 // which groups of fit parameters are bad (replaced by mean of good channels)
   };
 
   // bits used to set ChannelCalib::badFitMask, one per group of fit parameters
-  enum BadCalibBits : uint16_t {
+  enum BadCalibBits : uint8_t {
     BadADCFit = 1 << 0,
     BadTOTLowFit = 1 << 1,
     BadTOTHighFit = 1 << 2
@@ -60,6 +64,13 @@ class HgcrocResponse
     int mNAsics{0};
     int mNChannels{0};
     int mADCMax{0};
+    int mTOTMax{0};
+    float mNoiseADC{0.f};
+    float mCMNADC{0.f};
+    float mTOTSmear{0.f};
+    float mTOAThreshold{0.f};
+    float mTOTTransitionLow{0.f};
+    float mTOTTransitionHigh{0.f};
     float mADCSlopeMin{0.f};
     float mADCSlopeMax{0.f};
     float mTOTSlopeMin{0.f};
@@ -74,11 +85,40 @@ class HgcrocResponse
     std::string mCalibFileHighRange;
   };
 
+  struct ChannelAddress {
+    int tbASIC = -1;   // test-beam ASIC for the channel
+    int channel = -1;  // channel number within test-beam ASIC
+    int cmnIndex = -1; // index into mCommonModeNoise: 2 * sensorIndex + half
+  };
+
+  struct ChannelData {
+    int adc = 0;
+    int tot = 0;             // 0 = no ToT, otherwise 1 <= ToT <= 4095 (4095 = overflow)
+    int toa = 0;             // for now, ToA = 1 if above threshold, 0 otherwise
+    uint8_t flags = 0;       // bit 0: ToT present, bit 1: ADC saturated
+    double noisyCharge = 0.; // charge + noise used in the calculations, for debugging
+  };
+
+  enum ResponseFlags : uint8_t {
+    kTOTPresent = 1 << 0,  // ToT present (tot > 0)
+    kADCSaturated = 1 << 1 // ADC saturated without ToT (adc == ADC max and tot == 0)
+  };
+
   template <typename SimParam>
-  void init(const SimParam& pars);
+  void init(const SimParam& pars, const Geometry& geometry);
+  void startCollision();
+  ChannelData simulateResponse(int index, double charge); // charge -> (ADC, ToT, ToA, flag, noisyCharge) for channel index
+  double getCharge(int index, int adc, int tot) const;    // (adc, tot) -> charge in pC for channel index;
+                                                          // lower limit if ADC saturated without ToT, or ToT overflow
+
   bool isInitialized() const { return mInitialized; }
+  bool isCollisionStarted() const { return mIsCollisionStarted; }
   const std::vector<std::vector<ChannelCalib>>& getCalibParams() const { return mCalibParams; }
   const Config& getConfig() const { return mConfig; }
+  const std::vector<double>& getCommonModeNoise() const { return mCommonModeNoise; }
+  const std::vector<ChannelAddress>& getChannelLookup() const { return mChannelLookup; }
+  TRandom* getRandomGenerator() const;
+  void setRandomGenerator(TRandom* randomGenerator) { mRandomGenerator = randomGenerator; }
 
  private:
   void loadCalibLowRange(const std::string& filepath);
@@ -87,10 +127,19 @@ class HgcrocResponse
   void flagDeadTOTHalves();
   void regularizeBadCalibParams();
   void computeDerivedParams();
+  int buildPadChannelLookup(const Geometry& geometry);
+  int buildHCALChannelLookup(const Geometry& geometry);
+  int simulateADC(int tbASIC, int channel, double charge, double cmn);
+  int simulateTOT(int tbASIC, int channel, double charge);
+  int simulateTOA(double charge);
 
-  std::vector<std::vector<ChannelCalib>> mCalibParams;
-  Config mConfig;
-  bool mInitialized = false;
+  std::vector<std::vector<ChannelCalib>> mCalibParams; //! calibration constants per (test-beam ASIC, channel)
+  Config mConfig;                                      //! configuration imported from PadSimParam or HCALSimParam in init()
+  TRandom* mRandomGenerator = nullptr;                 //! not owned, may be null: always use getRandomGenerator() (falls back to gRandom if not set)
+  std::vector<double> mCommonModeNoise;                //! one value per (ASIC, half), drawn in startCollision()
+  std::vector<ChannelAddress> mChannelLookup;          //! index -> (calibration ASIC, channel, mCommonModeNoise index)
+  bool mInitialized = false;                           //! init() has been called
+  bool mIsCollisionStarted = false;                    //! startCollision() called since init()
 };
 
 } // namespace focal

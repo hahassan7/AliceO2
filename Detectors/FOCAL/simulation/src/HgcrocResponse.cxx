@@ -10,23 +10,36 @@
 // or submit itself to any jurisdiction.
 
 #include "FOCALSimulation/HgcrocResponse.h"
+#include "FOCALBase/Geometry.h"
 #include "FOCALSimulation/PadSimParam.h"
 #include "FOCALSimulation/HCALSimParam.h"
+#include "FOCALReconstruction/PadMapper.h"
+#include "FOCALBase/PadIndex.h"
 #include <fairlogger/Logger.h>
 #include <TSystem.h>
 #include <TString.h>
+#include <TRandom.h>
 
 #include <fstream>
 #include <sstream>
 #include <filesystem>
+#include <type_traits>
+#include <algorithm>
+#include <cmath>
 
 namespace o2
 {
 namespace focal
 {
 
+TRandom* HgcrocResponse::getRandomGenerator() const
+{
+  // if mRandomGenerator was set, use it; else, default to gRandom:
+  return mRandomGenerator ? mRandomGenerator : gRandom;
+}
+
 template <typename SimParam>
-void HgcrocResponse::init(const SimParam& pars)
+void HgcrocResponse::init(const SimParam& pars, const Geometry& geometry)
 {
   mInitialized = false;
 
@@ -34,6 +47,13 @@ void HgcrocResponse::init(const SimParam& pars)
   mConfig.mNAsics = pars.mNAsics;
   mConfig.mNChannels = pars.mNChannels;
   mConfig.mADCMax = pars.mADCMax;
+  mConfig.mTOTMax = pars.mTOTMax;
+  mConfig.mNoiseADC = pars.mNoiseADC;
+  mConfig.mCMNADC = pars.mCMNADC;
+  mConfig.mTOTSmear = pars.mTOTSmear;
+  mConfig.mTOAThreshold = pars.mTOAThreshold;
+  mConfig.mTOTTransitionLow = pars.mTOTTransitionLow;
+  mConfig.mTOTTransitionHigh = pars.mTOTTransitionHigh;
   mConfig.mADCSlopeMin = pars.mADCSlopeMin;
   mConfig.mADCSlopeMax = pars.mADCSlopeMax;
   mConfig.mTOTSlopeMin = pars.mTOTSlopeMin;
@@ -54,13 +74,15 @@ void HgcrocResponse::init(const SimParam& pars)
     LOG(fatal) << "focal::HgcrocResponse: number of channels per ASIC must be even (the ASIC is split in two halves)";
   }
 
-  mCalibParams.assign(mConfig.mNAsics, std::vector<ChannelCalib>(mConfig.mNChannels));
-
   TString lowRangeCalibData = mConfig.mCalibFileLowRange;
   gSystem->ExpandPathName(lowRangeCalibData);
   TString highRangeCalibData = mConfig.mCalibFileHighRange;
   gSystem->ExpandPathName(highRangeCalibData);
 
+  // sizing calibration array
+  mCalibParams.assign(mConfig.mNAsics, std::vector<ChannelCalib>(mConfig.mNChannels));
+
+  // loading and processing channel calibrations
   loadCalibLowRange(lowRangeCalibData.Data());
   loadCalibHighRange(highRangeCalibData.Data());
   validateCalibParams();
@@ -68,11 +90,23 @@ void HgcrocResponse::init(const SimParam& pars)
   regularizeBadCalibParams();
   computeDerivedParams();
 
+  // filling mChannelLookup
+  int nCMNGroups = 0;
+  if constexpr (std::is_same_v<SimParam, PadSimParam>) {
+    nCMNGroups = buildPadChannelLookup(geometry);
+  } else if constexpr (std::is_same_v<SimParam, HCALSimParam>) {
+    nCMNGroups = buildHCALChannelLookup(geometry);
+  }
+
+  // sizing mCommonModeNoise array
+  mCommonModeNoise.assign(nCMNGroups, 0.);
+  mIsCollisionStarted = false;
+
   mInitialized = true;
 }
 
-template void HgcrocResponse::init<PadSimParam>(const PadSimParam&);
-template void HgcrocResponse::init<HCALSimParam>(const HCALSimParam&);
+template void HgcrocResponse::init<PadSimParam>(const PadSimParam&, const Geometry&);
+// add HCAL here once it provides the same parameters, and implement buildHCALChannelLookup()
 
 void HgcrocResponse::loadCalibLowRange(const std::string& filepath)
 {
@@ -248,7 +282,7 @@ void HgcrocResponse::validateCalibParams()
 void HgcrocResponse::flagDeadTOTHalves()
 {
   const int nChannelsHalf = mConfig.mNChannels / 2;
-  const uint16_t badTOTBit = BadTOTLowFit | BadTOTHighFit;
+  const uint8_t badTOTBit = BadTOTLowFit | BadTOTHighFit;
 
   for (int asic = 0; asic < mConfig.mNAsics; ++asic) {
     for (int half = 0; half < 2; ++half) {
@@ -290,7 +324,7 @@ void HgcrocResponse::regularizeBadCalibParams()
   const int nChannelsHalf = mConfig.mNChannels / 2;
 
   // fills 'mean' vector with mean of fit parameters over the good channels in [firstAsic, lastAsic) x [firstChannel, lastChannel); returns nGood
-  auto meanOverGood = [this](uint16_t bit, const std::vector<Param>& fitParams, int firstAsic, int lastAsic,
+  auto meanOverGood = [this](uint8_t bit, const std::vector<Param>& fitParams, int firstAsic, int lastAsic,
                              int firstChannel, int lastChannel, std::vector<double>& mean) {
     mean.assign(fitParams.size(), 0.);
     int nGood = 0;
@@ -319,7 +353,7 @@ void HgcrocResponse::regularizeBadCalibParams()
     return nGood;
   };
 
-  auto regularizeGroup = [&](int asic, int half, uint16_t bit, const std::vector<Param>& fitParams, const std::string& fitGroup) {
+  auto regularizeGroup = [&](int asic, int half, uint8_t bit, const std::vector<Param>& fitParams, const std::string& fitGroup) {
     const int firstChannel = half * nChannelsHalf;
     const int lastChannel = firstChannel + nChannelsHalf;
 
@@ -398,6 +432,277 @@ void HgcrocResponse::computeDerivedParams()
       c.qTOT = c.totLowerFitRange;
     }
   }
+}
+
+// PADS: fills mChannelLookup; returns the number of Common Mode Noise groups
+int HgcrocResponse::buildPadChannelLookup(const Geometry& geometry)
+{
+  PadMapper padMapper;
+  const int nChannelsPerHalf = PadMapper::NCHANNELS / 2;
+
+  if (mConfig.mNChannels != static_cast<int>(PadMapper::NCHANNELS)) {
+    LOG(fatal) << "focal::HgcrocResponse: number of channels per ASIC from PadMapper does not match PadSimParam.mNChannels";
+  }
+
+  const PadIndex padIndex = geometry.getPadIndex();
+
+  // Importing FoCal-E geometry:
+  const int nLayers = padIndex.getNLayers();       // all FoCal-E layers, pixel layers included
+  const int nPadsX = padIndex.getNPadsXInSensor(); // pads per sensor along x (9)
+  const int nPadsY = padIndex.getNPadsYInSensor(); // pads per sensor along y (8)
+  if (padIndex.getNChannels() == 0 || nPadsX == 0 || nPadsY == 0) {
+    LOG(fatal) << "focal::HgcrocResponse: PadIndex from the geometry is not configured";
+  }
+  // sensors tile the global (row, col) grid of a layer in blocks of nPadsY x nPadsX pads (see PadIndex)
+  const int nSensorsXInLayer = padIndex.getNCols() / nPadsX;
+  const int nSensorsYInLayer = padIndex.getNRows() / nPadsY;
+
+  // calculating the number of pad layers in the detector
+  int nPadLayers = 0;
+  for (int layer = 0; layer < nLayers; ++layer) {
+    if (!geometry.isPixelLayer(layer)) {
+      ++nPadLayers;
+    }
+  }
+
+  if (nPadLayers > mConfig.mNAsics) {
+    LOG(fatal) << "focal::HgcrocResponse: " << nPadLayers << " pad layers in the geometry, but only "
+               << mConfig.mNAsics << " test-beam calibrated ASICs";
+  }
+
+  // filling mChannelLookup
+  mChannelLookup.assign(padIndex.getNChannels(), ChannelAddress{});
+  for (int index = 0; index < padIndex.getNChannels(); ++index) {
+    // position inside the sensor
+    const auto loc = padIndex.getPadLocation(index);
+
+    if (geometry.isPixelLayer(loc.layer)) {
+      continue;
+    }
+    // corresponding test-beam ASIC
+    int tbASIC = loc.layer;
+    for (int l = 0; l < loc.layer; ++l) {
+      if (geometry.isPixelLayer(l)) {
+        --tbASIC;
+      }
+    }
+
+    // position on the global grid of the layer
+    const auto [layer, row, col] = padIndex.getLayerRowColFromIndex(index);
+
+    // channel in test-beam ASIC; PadMapper's "col" (8) is our pad row from the top, its "row" (9) is our padX
+    const int channel = padMapper.getChannelID(nPadsY - 1 - loc.padY, loc.padX);
+
+    // calculating unique index to mCommonModeNoise array
+    const int half = (channel < nChannelsPerHalf) ? 0 : 1;
+    const int sensorRow = row / nPadsY;
+    const int sensorCol = col / nPadsX;
+    const int padLayer = tbASIC;
+    const int sensorIndex = padLayer * (nSensorsYInLayer * nSensorsXInLayer) + sensorRow * nSensorsXInLayer + sensorCol;
+    const int cmnIndex = 2 * sensorIndex + half;
+
+    mChannelLookup[index].tbASIC = tbASIC;
+    mChannelLookup[index].channel = channel;
+    mChannelLookup[index].cmnIndex = cmnIndex;
+  }
+
+  const int nSensorsPerLayer = nSensorsXInLayer * nSensorsYInLayer;
+  const int nPadSensors = nPadLayers * nSensorsPerLayer;
+
+  return 2 * nPadSensors; // number of ASIC halves (CMN groups)
+}
+
+// TO DO: implement HCAL version
+int HgcrocResponse::buildHCALChannelLookup(const Geometry& /*geometry*/)
+{
+  LOG(fatal) << "focal::HgcrocResponse: HCAL channel mapping not implemented yet";
+  return 0;
+}
+
+// for each collision, draw CMN for all ASIC-halves
+void HgcrocResponse::startCollision()
+{
+  if (!mInitialized) {
+    LOG(fatal) << "focal::HgcrocResponse: init() must be called before startCollision()";
+  }
+
+  TRandom* randomGenerator = getRandomGenerator();
+
+  for (double& cmn : mCommonModeNoise) {
+    cmn = randomGenerator->Gaus(0., mConfig.mCMNADC);
+  }
+
+  // set here and only reset by init(), not between collisions: simulateResponse() only checks that
+  // startCollision() was called at least once since init(); calling it once per collision is up to the caller
+  mIsCollisionStarted = true;
+}
+
+HgcrocResponse::ChannelData HgcrocResponse::simulateResponse(int index, double charge)
+{
+  if (!mIsCollisionStarted) {
+    LOG(fatal) << "focal::HgcrocResponse: startCollision() must be called before simulateResponse()";
+  }
+  if (index < 0 || index >= static_cast<int>(mChannelLookup.size())) {
+    LOG(fatal) << "focal::HgcrocResponse: out-of-range call for index " << index;
+  }
+  if (mChannelLookup[index].tbASIC < 0) {
+    LOG(fatal) << "focal::HgcrocResponse: index " << index << " is not mapped to a test-beam calibration channel (pixel layer?)";
+  }
+
+  const auto& chAddress = mChannelLookup[index];
+  const int tbASIC = chAddress.tbASIC;
+  const int channel = chAddress.channel;
+  const int cmnIndex = chAddress.cmnIndex;
+  const double adcGain = mCalibParams[tbASIC][channel].gain;
+  const double cmn = mCommonModeNoise[cmnIndex];
+
+  TRandom* randomGenerator = getRandomGenerator();
+
+  const double noisyCharge = charge + randomGenerator->Gaus(0, mConfig.mNoiseADC / adcGain);
+
+  const int adc = simulateADC(tbASIC, channel, noisyCharge, cmn);
+  const int tot = simulateTOT(tbASIC, channel, noisyCharge);
+  const int toa = simulateTOA(noisyCharge);
+  uint8_t flag = 0;
+
+  if (tot > 0) {
+    flag |= kTOTPresent;
+  }
+  if (adc >= mConfig.mADCMax && tot == 0) {
+    flag |= kADCSaturated;
+  }
+
+  return HgcrocResponse::ChannelData{adc, tot, toa, flag, noisyCharge};
+}
+
+int HgcrocResponse::simulateADC(int tbASIC, int channel, double charge, double cmn)
+{
+  const auto& calib = mCalibParams[tbASIC][channel];
+  const double gain = calib.gain;
+  const double adcConst = calib.adcConst;
+  const double qLin = calib.qLin;
+  const double qSat = calib.qSat;
+
+  double adcSignal = 0;
+
+  if (charge <= qLin) {
+    adcSignal = gain * charge;
+  } else if (charge < qSat) {
+    const double x = charge - qLin;
+    adcSignal = gain * qLin + gain * x - gain * x * x / (2 * (qSat - qLin));
+  } else {
+    return mConfig.mADCMax;
+  }
+
+  const double adc = adcSignal + adcConst + cmn;
+  return std::clamp(static_cast<int>(std::round(adc)), 0, mConfig.mADCMax);
+}
+
+int HgcrocResponse::simulateTOT(int tbASIC, int channel, double charge)
+{
+  const auto& calib = mCalibParams[tbASIC][channel];
+  const double qTOT = calib.qTOT;
+
+  if (charge < qTOT) {
+    return 0;
+  }
+
+  const double totConst = calib.totConst;
+  const double totSlope = calib.totSlope;
+  const double totConstHigh = calib.totConstHigh;
+  const double totSlopeHigh = calib.totSlopeHigh;
+  const double transitionLow = mConfig.mTOTTransitionLow;
+  const double transitionHigh = mConfig.mTOTTransitionHigh;
+
+  auto totLow = [&](double q) {
+    return totConst + totSlope * q;
+  };
+  auto totHigh = [&](double q) {
+    return totConstHigh + totSlopeHigh * q;
+  };
+
+  double totSignal = 0;
+
+  if (charge < transitionLow) {
+    totSignal = totLow(charge);
+  } else if (charge < transitionHigh) {
+    // no calibration data between transitionLow and transitionHigh (by default 0.5 and 2.0 pC): neither
+    // charge-injection scan covers this range, so we assume a straight line joining the low- and high-range fits
+    totSignal = totLow(transitionLow) + (totHigh(transitionHigh) - totLow(transitionLow)) * (charge - transitionLow) / (transitionHigh - transitionLow);
+  } else {
+    totSignal = totHigh(charge);
+  }
+
+  TRandom* randomGenerator = getRandomGenerator();
+
+  const double tot = totSignal + randomGenerator->Gaus(0, mConfig.mTOTSmear);
+  return std::clamp(static_cast<int>(std::round(tot)), 1, mConfig.mTOTMax);
+}
+
+int HgcrocResponse::simulateTOA(double charge)
+{
+  if (charge > mConfig.mTOAThreshold) {
+    return 1;
+  }
+  return 0;
+}
+
+double HgcrocResponse::getCharge(int index, int adc, int tot) const
+{
+  if (index < 0 || index >= static_cast<int>(mChannelLookup.size())) {
+    LOG(fatal) << "focal::HgcrocResponse: out-of-range call for index " << index;
+  }
+  if (mChannelLookup[index].tbASIC < 0) {
+    LOG(fatal) << "focal::HgcrocResponse: index " << index << " is not mapped to a test-beam calibration channel (pixel layer?)";
+  }
+
+  const auto& chAddress = mChannelLookup[index];
+  const int tbASIC = chAddress.tbASIC;
+  const int channel = chAddress.channel;
+
+  const auto& calib = mCalibParams[tbASIC][channel];
+  const double gain = calib.gain;
+  const double adcConst = calib.adcConst;
+  const double qLin = calib.qLin;
+  const double qSat = calib.qSat;
+  const double totConst = calib.totConst;
+  const double totSlope = calib.totSlope;
+  const double totConstHigh = calib.totConstHigh;
+  const double totSlopeHigh = calib.totSlopeHigh;
+  const double adcMargin = calib.adcMargin;
+
+  const double transitionLow = mConfig.mTOTTransitionLow;
+  const double transitionHigh = mConfig.mTOTTransitionHigh;
+
+  auto totLow = [&](double q) {
+    return totConst + totSlope * q;
+  };
+  auto totHigh = [&](double q) {
+    return totConstHigh + totSlopeHigh * q;
+  };
+
+  double q = 0;
+
+  if (tot == 0) {
+    const double y = adc - adcConst;
+    if (y <= gain * qLin) {
+      q = y / gain;
+    } else if (adc < mConfig.mADCMax) {
+      q = qLin + (qSat - qLin) * (1 - std::sqrt(std::max(0., 1. - (y - gain * qLin) / adcMargin)));
+    } else {
+      q = qSat;
+    }
+  } else {
+    if (tot < totLow(transitionLow)) {
+      q = (tot - totConst) / totSlope;
+    } else if (tot < totHigh(transitionHigh)) {
+      q = transitionLow + (tot - totLow(transitionLow)) * (transitionHigh - transitionLow) / (totHigh(transitionHigh) - totLow(transitionLow));
+    } else {
+      q = (tot - totConstHigh) / totSlopeHigh;
+    }
+  }
+
+  return q;
 }
 
 } // namespace focal
