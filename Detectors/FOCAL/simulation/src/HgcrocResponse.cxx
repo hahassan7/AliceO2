@@ -14,6 +14,7 @@
 #include "FOCALSimulation/PadSimParam.h"
 #include "FOCALSimulation/HCALSimParam.h"
 #include "FOCALReconstruction/PadMapper.h"
+#include "FOCALReconstruction/HCALMapper.h"
 #include "FOCALBase/PadIndex.h"
 #include <fairlogger/Logger.h>
 #include <TSystem.h>
@@ -95,6 +96,7 @@ void HgcrocResponse::init(const SimParam& pars, const Geometry& geometry)
   if constexpr (std::is_same_v<SimParam, PadSimParam>) {
     nCMNGroups = buildPadChannelLookup(geometry);
   } else if constexpr (std::is_same_v<SimParam, HCALSimParam>) {
+    mConfig.mMappingFile = pars.mMappingFile; // load HCAL mapping file from HCALSimParam
     nCMNGroups = buildHCALChannelLookup(geometry);
   }
 
@@ -107,6 +109,7 @@ void HgcrocResponse::init(const SimParam& pars, const Geometry& geometry)
 
 template void HgcrocResponse::init<PadSimParam>(const PadSimParam&, const Geometry&);
 // add HCAL here once it provides the same parameters, and implement buildHCALChannelLookup()
+template void HgcrocResponse::init<HCALSimParam>(const HCALSimParam&, const Geometry&);
 
 void HgcrocResponse::loadCalibLowRange(const std::string& filepath)
 {
@@ -512,11 +515,69 @@ int HgcrocResponse::buildPadChannelLookup(const Geometry& geometry)
   return 2 * nPadSensors; // number of ASIC halves (CMN groups)
 }
 
-// TO DO: implement HCAL version
-int HgcrocResponse::buildHCALChannelLookup(const Geometry& /*geometry*/)
+int HgcrocResponse::buildHCALChannelLookup(const Geometry& geometry)
 {
-  LOG(fatal) << "focal::HgcrocResponse: HCAL channel mapping not implemented yet";
-  return 0;
+  TString mappingFile = mConfig.mMappingFile;
+  gSystem->ExpandPathName(mappingFile);
+  HCALMapper mapper(mappingFile.Data());
+
+  HCALIndex hcalIndex = geometry.getHCALIndex();
+  if (hcalIndex.getNChannels() == 0) {
+    LOG(fatal) << "focal::HgcrocResponse: HCALIndex from the geometry is not configured";
+  }
+
+  mChannelLookup.assign(hcalIndex.getNChannels(), ChannelAddress{});
+
+  // TODO: un-hardcode these once they are un-hardcoded in HCALMapper. For now, make sure they match
+  constexpr int nCRUs = 2;
+  constexpr int nGBTLinksPerCRU = 24;
+
+  // Loop over all electronics addresses and fill mChannelLookup using the mapping file
+  int nMappedTowers = 0;
+  for (int cru = 0; cru < nCRUs; cru++) {
+    for (int gbt = 0; gbt < nGBTLinksPerCRU; gbt++) {
+      for (int roc = 0; roc < readout::GBTLink::NUM_READOUTCHIPS; roc++) {
+        for (int link = 0; link < readout::ReadoutChip::NUM_DATALINKS; link++) {
+          for (int chn = 0; chn < readout::DataLink::NUM_CHANNELS; chn++) {
+
+            auto [fileRow, fileCol] = mapper.getRowCol(cru, gbt, roc, link, chn);
+            if (fileRow < 0)
+              continue;
+
+            int index = hcalIndex.getIndexFromRowCol(fileRow, fileCol);
+
+            if (index < 0) {
+              LOG(warning) << "focal::HgcrocResponse: HCAL channel mapping has invalid index for row " << fileRow << ", col " << fileCol;
+              continue;
+            }
+
+            if (mChannelLookup[index].tbASIC >= 0) {
+              LOG(warning) << "focal::HgcrocResponse: HCAL channel mapping has duplicate entry for index " << index;
+              continue;
+            }
+
+            int chip = (cru * nGBTLinksPerCRU + gbt) * readout::GBTLink::NUM_READOUTCHIPS + roc;
+            int tbASIC = chip % mConfig.mNAsics;
+            int channel = link * readout::DataLink::NUM_CHANNELS + chn;
+            int cmnIndex = 2 * chip + link;
+
+            mChannelLookup[index].tbASIC = tbASIC;
+            mChannelLookup[index].channel = channel;
+            mChannelLookup[index].cmnIndex = cmnIndex;
+            ++nMappedTowers;
+          }
+        }
+      }
+    }
+  }
+
+  // HCALMapper only logs an error for a missing or unreadable file, which would leave every tower unmapped
+  if (nMappedTowers == 0) {
+    LOG(fatal) << "focal::HgcrocResponse: no HCAL towers mapped from " << mappingFile.Data();
+  }
+  LOG(info) << "focal::HgcrocResponse: " << nMappedTowers << " of " << hcalIndex.getNChannels() << " HCAL towers mapped (mapping file " << mappingFile.Data() << "), unmapped towers are not read out";
+
+  return 2 * nCRUs * nGBTLinksPerCRU * readout::GBTLink::NUM_READOUTCHIPS; // return 2 * max number of chips (overkill for the testbeam mapping, but should continue to work for the full detector)
 }
 
 // for each collision, draw CMN for all ASIC-halves

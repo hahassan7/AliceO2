@@ -17,7 +17,9 @@ o2_add_library(FOCALReconstruction
         src/PixelLaneData.cxx
         src/PixelDecoder.cxx
         src/PixelMapper.cxx
+        src/HCALMapper.cxx
         PUBLIC_LINK_LIBRARIES O2::CommonDataFormat O2::Headers O2::DataFormatsFOCAL O2::ITSMFTReconstruction
+        O2::FrameworkLogger
         AliceO2::InfoLogger
         Microsoft.GSL::GSL)
 
@@ -29,6 +31,7 @@ o2_target_root_dictionary(
         include/FOCALReconstruction/PixelMapper.h
         include/FOCALReconstruction/PixelDecoder.h
         include/FOCALReconstruction/PixelLaneData.h
+        include/FOCALReconstruction/HCALMapper.h
 )
 
 o2_add_executable(rawreader-pad-rootify

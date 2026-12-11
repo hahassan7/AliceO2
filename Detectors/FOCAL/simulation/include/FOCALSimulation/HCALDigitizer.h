@@ -79,9 +79,9 @@ class HCALDigitizer
   std::map<int, TowerSignal> applyBoardCrosstalk(const std::map<int, TowerSignal>& meanPhotoelectrons, const HCALIndex& hcalIndex) const;
 
   const Geometry* mGeometry = nullptr;                           //! geometry (not owned)
-  TRandom3 mRandomGenerator;                                     //! random genrator, shared by the SiPM and H2GCROC responses
-  SiPMResponse mSiPMResponse;                                    ///< SiPM response
-  HgcrocResponse mHgcrocResponse;                                ///< H2GCROC response (shared with the pads)
+  TRandom3 mRandomGenerator;                                     //! random generator, shared by the SiPM and H2GCROC responses
+  SiPMResponse mSiPMResponse;                                    //! SiPM response
+  HgcrocResponse mHgcrocResponse;                                //! H2GCROC response (shared with the pads)
   std::unique_ptr<o2::utils::TreeStreamRedirector> mDebugStream; //! focalhdigitsDebug.root, if HCALSimParam::mDebugStream
 
   std::vector<Digit> mDigits;                         //! digits of the timeframe

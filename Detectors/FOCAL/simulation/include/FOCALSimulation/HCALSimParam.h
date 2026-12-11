@@ -63,7 +63,7 @@ class HCALSimParam : public o2::conf::ConfigurableParamHelper<HCALSimParam>
   float mCMNADC{0.f};    // common-mode noise per chip half
   float mTOTSmear{2.0f};
   float mTOAThreshold{0.002f}; // TOA fires above this charge (at the preamplifier)
-  bool mReadoutAllSensors{false};
+  bool mReadoutAllChannels{false};
   bool mUseBadChannels{false};
 
   // H2GCROC calibration (FOCAL-E pads files for now, to be replaced by HCAL DAC scans)
@@ -72,6 +72,7 @@ class HCALSimParam : public o2::conf::ConfigurableParamHelper<HCALSimParam>
   int mNAsics{18}; // test-beam 2023 setup
   int mNChannels{72};
   int mADCMax{1023}; // 10-bit ADC
+  int mTOTMax = 4095;
 
   // sanity windows for the calibration fits (from the test-beam analysis)
   float mADCSlopeMin{2500.f};
@@ -84,6 +85,9 @@ class HCALSimParam : public o2::conf::ConfigurableParamHelper<HCALSimParam>
   double mTOTHighRangeDefaultSlope{260.};
   double mTOTHighRangeDefaultConst{100.};
   float mTOTBadHalfFraction{0.75f}; // fraction of channels with a bad ToT fit at which the whole half's ToT is flagged (dead ToT half)
+
+  // Mapping file
+  std::string mMappingFile{"${O2_ROOT}/share/Detectors/FOC/files/example.map"};
 
   // Output
   bool mDebugStream{false}; // write focalhdigitsDebug.root (one entry per digitized tower)

@@ -24,6 +24,12 @@ using namespace o2::focal;
 //_______________________________________________________________________
 void HCALDigitizer::init()
 {
+
+  // Safeguard against mGeometry nullptr - setGeometry() must be run first in the workflow
+  if (!mGeometry) {
+    LOG(fatal) << "HCALDigitizer: geometry must be set before init()";
+  }
+
   auto& param = HCALSimParam::Instance();
 
   // Set a random seed based on time, unless DigiParams.seed is specified at non-zero value (for reproducibility in testing)
@@ -36,7 +42,8 @@ void HCALDigitizer::init()
   mSiPMResponse.setRandomGenerator(&mRandomGenerator);
   mSiPMResponse.init();
 
-  mHgcrocResponse.init(param);
+  mHgcrocResponse.setRandomGenerator(&mRandomGenerator);
+  mHgcrocResponse.init(param, *mGeometry);
 
   if (param.mDebugStream) {
     mDebugStream = std::make_unique<o2::utils::TreeStreamRedirector>("focalhdigitsDebug.root", "RECREATE");
@@ -56,7 +63,7 @@ void HCALDigitizer::setEventTime(const o2::InteractionTimeRecord& interaction)
 {
   mCurrentInteraction = interaction;
 
-  // Long term: expand this when pileip is implemented
+  // Long term: expand this when pileup is implemented
 }
 
 //_______________________________________________________________________
@@ -76,6 +83,8 @@ void HCALDigitizer::process(const std::vector<o2::focal::LabeledSDigit>& sdigits
     if (dig.getSubsystem() != SDigit::kHCAL) {
       continue;
     }
+    // TODO: when the SDigits are split by arrival time, add their energies as tower.visibleEnergy += dig.getEnergy() and take time to be the minimum of the two
+
     auto& tower = hcalTowers[dig.getIndex()];
     tower.visibleEnergy = dig.getEnergy();
     tower.meanPe = mSiPMResponse.getMeanPhotoelectrons(dig.getEnergy());
@@ -83,19 +92,33 @@ void HCALDigitizer::process(const std::vector<o2::focal::LabeledSDigit>& sdigits
     tower.labels = dig.getLabels();
   }
 
-  // TODO WHEN WRITTEN: HgcrocResponse::startCollision()
+  mHgcrocResponse.startCollision(); // common-mode noise for this collision, one value per chip half
+
   const auto hcalIndex = mGeometry->getHCALIndex();
   std::map<int, TowerSignal> hcalTowersXT = applyBoardCrosstalk(hcalTowers, hcalIndex);
 
   // Tower loop
   for (const auto& [towerID, tower] : hcalTowersXT) {
 
+    // TEMPORARY: skip towers without a readout channel in the mapping file, relevant while we are using the testbeam mapping file based on testbeam geometry
+    if (mHgcrocResponse.getChannelLookup()[towerID].tbASIC < 0) {
+      continue;
+    }
+
     SiPMSignal signal = mSiPMResponse.getResponse(tower.meanPeXT, tower.time);
 
-    // TODO WHEN WRITTEN: HgcrocResponse section
-
+    const auto chipResponse = mHgcrocResponse.simulateResponse(towerID, signal.mCharge);
     const int digitIndex = mDigits.size();
-    mDigits.emplace_back(towerID, 0, 0, 0, 0); // TODO WHEN WRITTEN: remove placeholder 0s and instead put values returned by the HGCROCResponse class
+
+    int flags = 0;
+    if (chipResponse.flags & HgcrocResponse::kTOTPresent) {
+      flags |= Digit::kTOTPresent;
+    }
+    if (chipResponse.flags & HgcrocResponse::kADCSaturated) {
+      flags |= Digit::kADCSaturated;
+    }
+
+    mDigits.emplace_back(towerID, chipResponse.adc, chipResponse.toa, chipResponse.tot, flags);
     mLabels.addElements(digitIndex, tower.labels);
 
     if (mDebugStream) {
@@ -112,7 +135,11 @@ void HCALDigitizer::process(const std::vector<o2::focal::LabeledSDigit>& sdigits
                       << "N=" << signal.mPhotoelectrons
                       << "Nfired=" << signal.mFiredPixels
                       << "Q=" << signal.mCharge
-                      << "\n"; // TODO WHEN WRITTEN: add ADC, TOT and TOA to debug stream output
+                      << "ADC=" << chipResponse.adc
+                      << "TOT=" << chipResponse.tot
+                      << "TOA=" << chipResponse.toa
+                      << "Flags=" << static_cast<int>(chipResponse.flags)
+                      << "\n";
     }
   }
 
@@ -147,6 +174,7 @@ std::map<int, HCALDigitizer::TowerSignal> HCALDigitizer::applyBoardCrosstalk(con
     neighbourIDs.push_back(hcalIndex.getIndexFromRowCol(row, col + 1));
     neighbourIDs.push_back(hcalIndex.getIndexFromRowCol(row, col - 1));
 
+    // TODO: positions inside the beam-pipe opening are valid in HCALIndex, so they also receive crosstalk and create digits there - fix this
     for (int nID : neighbourIDs) {
       if (nID == -1) {
         continue;

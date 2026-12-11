@@ -14,14 +14,14 @@
 
 using namespace o2::focal;
 
-Digit::Digit(int absID, int adc, int toa, int tot, int flags)
-  : mAbsID(absID), mADC(adc), mTOA(toa), mTOT(tot), mFlags(flags)
+Digit::Digit(int index, int adc, int toa, int tot, int flags)
+  : mIndex(index), mADC(adc), mTOA(toa), mTOT(tot), mFlags(flags)
 {
 }
 
 void Digit::PrintStream(std::ostream& stream) const
 {
-  stream << "FOCAL Digit: Tower " << mAbsID << ", ADC " << mADC << ", TOA " << mTOA << ", TOT " << mTOT << ", Flag " << static_cast<int>(mFlags);
+  stream << "FOCAL Digit: Index " << mIndex << ", ADC " << mADC << ", TOA " << mTOA << ", TOT " << mTOT << ", Flag " << static_cast<int>(mFlags);
 }
 
 std::ostream& o2::focal::operator<<(std::ostream& stream, const Digit& digit)

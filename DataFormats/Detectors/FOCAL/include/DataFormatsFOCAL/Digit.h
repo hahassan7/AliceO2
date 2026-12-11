@@ -32,21 +32,21 @@ class Digit
   /// \brief Bits of mFlags
   enum Flag_t : uint8_t {
     kTOTPresent = 1 << 0,  ///< TOT present
-    kADCSaturated = 1 << 1 ///< ADC saturated
+    kADCSaturated = 1 << 1 ///< ADC saturated without TOT
   };
 
   Digit() = default;
 
-  /// \param absID Channel ID (HCAL: tower ID)
+  /// \param index A global channel/tower index in the whole subsystem
   /// \param adc ADC value (0-1023)
   /// \param toa TOA value (0-1023)
   /// \param tot TOT value (0-4095)
   /// \param flags Flag bits (Flag_t)
-  Digit(int absID, int adc, int toa, int tot, int flags);
+  Digit(int index, int adc, int toa, int tot, int flags);
   ~Digit() = default;
 
-  void setAbsID(int absID) { mAbsID = absID; }
-  int getAbsID() const { return mAbsID; }
+  void setIndex(int index) { mIndex = index; }
+  int getIndex() const { return mIndex; }
 
   void setADC(int adc) { mADC = adc; }
   int getADC() const { return mADC; }
@@ -66,7 +66,7 @@ class Digit
   void PrintStream(std::ostream& stream) const;
 
  private:
-  uint32_t mAbsID = 0; ///< Tower ID (= SDigit index)
+  uint32_t mIndex = 0; ///< channel index within its subsystem (see in the Geometry PadIndex for the pads, HCALIndex for FOCAL-H)
   uint16_t mADC = 0;   ///< ADC (0-1023)
   uint16_t mTOA = 0;   ///< TOA (0-1023)
   uint16_t mTOT = 0;   ///< TOT (0-4095)
