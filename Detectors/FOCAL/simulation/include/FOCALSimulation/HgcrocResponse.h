@@ -83,6 +83,7 @@ class HgcrocResponse
     float mTOTBadHalfFraction{0.f};
     std::string mCalibFileLowRange;
     std::string mCalibFileHighRange;
+    std::string mMappingFile;
   };
 
   struct ChannelAddress {

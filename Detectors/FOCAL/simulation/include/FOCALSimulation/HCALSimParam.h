@@ -12,6 +12,7 @@
 #define ALICEO2_FOCAL_HCALSIMPARAM_H_
 
 #include <iosfwd>
+#include <string>
 #include "CommonUtils/ConfigurableParam.h"
 #include "CommonUtils/ConfigurableParamHelper.h"
 #include "Rtypes.h"
@@ -41,7 +42,7 @@ class HCALSimParam : public o2::conf::ConfigurableParamHelper<HCALSimParam>
   float mFibreLightSpeed{0.};   // speed of light in the fibre (cm/ns), 0 = off - placeholder, check the exact value
 
   // SiPM (using datasheet for Hamamatsu S14160-6010PS)
-  float mPhotoelectronsPerMeV{64.}; // mean p.e. per MeV of visible energy - placeholder
+  float mPhotoelectronsPerMeV{46.}; // mean p.e. per MeV of visible energy - placeholder
   int mSiPMPixels{359011};          // number of microcells - datasheet
   float mSiPMGain{1.8e5};           // electrons per fired pixel - datasheet at Vbr + 5 V, investigating
   float mSiPMCrosstalk{0.01};       // optical crosstalk probability - datasheet, < 1 % (upper bound), needs further investigation
@@ -55,21 +56,38 @@ class HCALSimParam : public o2::conf::ConfigurableParamHelper<HCALSimParam>
   float mPulseFallTime{80.}; // SiPM pulse fall time (ns) - local sim, investiagion continuing
 
   // H2GCROC
-  float mConveyorGain{0.025};    // current-conveyor attenuation (0.025-0.375, placeholder from H2GCROC3b datasheet)
-  float mPedestal{68.};          // pedestal (ADC) - placeholder from FOCAL-E
-  float mADCSlope{4050.};        // ADC gain at the preamplifier input (ADC/pC) - placeholder from FOCAL-E
-  float mADCLinearEnd{0.20};     // end of the linear ADC range Q_lin (pC) - placeholder from FOCAL-E
-  float mADCTOTGap{0.100};       // gap between the end of the ADC range and the start of TOT (pC) - placeholder from FOCAL-E
-  float mTOTConstLow{-16.};      // low-range TOT fit, constant - placeholder from FOCAL-E
-  float mTOTSlopeLow{336.};      // low-range TOT fit, slope (per pC) - placeholder from FOCAL-E
-  float mTOTConstHigh{152.};     // high-range TOT fit, constant - placeholder from FOCAL-E
-  float mTOTSlopeHigh{257.};     // high-range TOT fit, slope (per pC) - placeholder from FOCAL-E
-  float mTOTTransitionLow{0.5};  // end of the TOT low range (pC) - placeholder from FOCAL-E
-  float mTOTTransitionHigh{2.0}; // start of the TOT high range (pC) - placeholder from FOCAL-E
-  float mTOTSmear{2.};           // TOT resolution (TOT units) - placeholder
-  float mNoiseADC{1.4};          // incoherent noise per channel (ADC) - placeholder, TDR (~1/730 of the ADC range)
-  float mCMNADC{0.};             // common-mode noise per chip half (ADC) - placeholder
-  float mTOAThreshold{0.002};    // TOA fires above this charge (pC) - placeholder
+  float mConveyorGain{0.025}; // current-conveyor attenuation (0.025–0.375)
+  float mTOTTransitionLow{0.5f};
+  float mTOTTransitionHigh{2.0f};
+  float mNoiseADC{1.4f}; // incoherent noise per channel (TDR: about 1/730 of the ADC range)
+  float mCMNADC{0.f};    // common-mode noise per chip half
+  float mTOTSmear{2.0f};
+  float mTOAThreshold{0.002f}; // TOA fires above this charge (at the preamplifier)
+  bool mReadoutAllChannels{false};
+  bool mUseBadChannels{false};
+
+  // H2GCROC calibration (FOCAL-E pads files for now, to be replaced by HCAL DAC scans)
+  std::string mCalibFileLowRange{"${O2_ROOT}/share/Detectors/FOC/simulation/data/FOCALEPads_Calibration_20230208.txt"};
+  std::string mCalibFileHighRange{"${O2_ROOT}/share/Detectors/FOC/simulation/data/calib_highinjection_pdfextracted.txt"};
+  int mNAsics{18}; // test-beam 2023 setup
+  int mNChannels{72};
+  int mADCMax{1023}; // 10-bit ADC
+  int mTOTMax = 4095;
+
+  // sanity windows for the calibration fits (from the test-beam analysis)
+  float mADCSlopeMin{2500.f};
+  float mADCSlopeMax{4500.f};
+  float mTOTSlopeMin{200.f};
+  float mTOTSlopeMax{550.f};
+  float mTOTSlopeHighRangeMin{150.f};
+  float mTOTSlopeHighRangeMax{300.f};
+  float mTOTLowFitMin{0.05f}; // min. value for start of ToT range
+  double mTOTHighRangeDefaultSlope{260.};
+  double mTOTHighRangeDefaultConst{100.};
+  float mTOTBadHalfFraction{0.75f}; // fraction of channels with a bad ToT fit at which the whole half's ToT is flagged (dead ToT half)
+
+  // Mapping file
+  std::string mMappingFile{"${O2_ROOT}/share/Detectors/FOC/files/example.map"};
 
   // Output
   bool mDebugStream{false}; // write focalhdigitsDebug.root (one entry per digitized tower)

@@ -27,6 +27,7 @@
 #pragma link C++ class o2::focal::TriggerRecord + ;
 #pragma link C++ class o2::focal::MCLabel + ;
 #pragma link C++ class o2::focal::SDigit + ;
+#pragma link C++ class o2::focal::Digit + ;
 
 #pragma link C++ class std::vector < o2::focal::Event> + ;
 #pragma link C++ class std::vector < o2::focal::PadLayerEvent> + ;
@@ -35,6 +36,16 @@
 #pragma link C++ class std::vector < o2::focal::PixelChipRecord> + ;
 #pragma link C++ class std::vector < o2::focal::TriggerRecord> + ;
 #pragma link C++ class std::vector < o2::focal::SDigit> + ;
+#pragma link C++ class std::vector < o2::focal::Digit> + ;
+
+#pragma link C++ class o2::focal::readout::GBTLink + ;
+#pragma link C++ class o2::focal::readout::ReadoutChip + ;
+#pragma link C++ class o2::focal::readout::DataLink + ;
+
+#pragma link C++ struct o2::focal::Word + ;
+#pragma link C++ struct o2::focal::DAQHeaderWord + ;
+#pragma link C++ struct o2::focal::DAQDataWord + ;
+#pragma link C++ struct o2::focal::GBTLine + ;
 
 #include "SimulationDataFormat/MCTruthContainer.h"
 #pragma link C++ class o2::dataformats::MCTruthContainer < o2::focal::MCLabel> + ;
