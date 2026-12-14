@@ -43,10 +43,10 @@ void HCALMapper::init(const std::string mapping)
     ++numMappedChannels;
   }
 
-  constexpr size_t numChannels = 24 * 2 * // 24 LpGBT links per CRU (HCal will have 2)
-                                 readout::GBTLink::NUM_READOUTCHIPS *
-                                 readout::ReadoutChip::NUM_DATALINKS *
-                                 readout::DataLink::NUM_CHANNELS;
+  constexpr size_t numChannels = constants::HCAL_NGBTLINKS_PER_CRU * constants::HCAL_NCRUS * // 24 LpGBT links per CRU (HCal will have 2)
+                                 constants::HCAL_NREADOUTCHIPS *
+                                 constants::HCAL_NDATALINKS *
+                                 constants::HCAL_NCHANNELS;
 
   LOGF(info, "Finished loading mapping file. %d out of %d channels were mapped (%d malformed entries skipped)", numMappedChannels, numChannels, numBadLines);
 }

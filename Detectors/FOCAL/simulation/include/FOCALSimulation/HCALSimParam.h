@@ -88,6 +88,7 @@ class HCALSimParam : public o2::conf::ConfigurableParamHelper<HCALSimParam>
 
   // Mapping file
   std::string mMappingFile{"${O2_ROOT}/share/Detectors/FOC/files/example.map"};
+  bool mUseTestBeamMapping{false};
 
   // Output
   bool mDebugStream{false}; // write focalhdigitsDebug.root (one entry per digitized tower)

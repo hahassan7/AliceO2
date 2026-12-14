@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <string>
 
-#include "DataFormatsFOCAL/Readout.h"
+#include "DataFormatsFOCAL/Constants.h"
 
 namespace o2::focal
 {
@@ -25,11 +25,11 @@ class HCALMapper
  private:
   // maybe represent a channel address with one number instead of indexing every connection?
   using ChannelCoordinates = std::pair<int8_t, int8_t>;
-  using DataLinkChannels = std::array<ChannelCoordinates, readout::DataLink::NUM_CHANNELS>;
-  using ROCDataLinks = std::array<DataLinkChannels, readout::ReadoutChip::NUM_DATALINKS>;
-  using GBTLinkROCs = std::array<ROCDataLinks, readout::GBTLink::NUM_READOUTCHIPS>;
-  using CRULinkGBTs = std::array<GBTLinkROCs, 24>; // TODO: 24 links per CRU card, define this somewhere?
-  using DetectorCRUs = std::array<CRULinkGBTs, 2>; // TODO: un-hardcode # of CRUs
+  using DataLinkChannels = std::array<ChannelCoordinates, constants::HCAL_NCHANNELS>;
+  using ROCDataLinks = std::array<DataLinkChannels, constants::HCAL_NDATALINKS>;
+  using GBTLinkROCs = std::array<ROCDataLinks, constants::HCAL_NREADOUTCHIPS>;
+  using CRULinkGBTs = std::array<GBTLinkROCs, constants::HCAL_NGBTLINKS_PER_CRU>; // 24 links per CRU card
+  using DetectorCRUs = std::array<CRULinkGBTs, constants::HCAL_NCRUS>;
 
   static DetectorCRUs makeDefaultMapping()
   {

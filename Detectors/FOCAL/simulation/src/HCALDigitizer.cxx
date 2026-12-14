@@ -108,18 +108,10 @@ void HCALDigitizer::process(const std::vector<o2::focal::LabeledSDigit>& sdigits
     SiPMSignal signal = mSiPMResponse.getResponse(tower.meanPeXT, tower.time);
 
     const auto chipResponse = mHgcrocResponse.simulateResponse(towerID, signal.mCharge);
-    const int digitIndex = mDigits.size();
+    const int digitPosition = mDigits.size(); // position in mDigits
 
-    int flags = 0;
-    if (chipResponse.flags & HgcrocResponse::kTOTPresent) {
-      flags |= Digit::kTOTPresent;
-    }
-    if (chipResponse.flags & HgcrocResponse::kADCSaturated) {
-      flags |= Digit::kADCSaturated;
-    }
-
-    mDigits.emplace_back(towerID, chipResponse.adc, chipResponse.toa, chipResponse.tot, flags);
-    mLabels.addElements(digitIndex, tower.labels);
+    mDigits.emplace_back(towerID, chipResponse.adc, chipResponse.toa, chipResponse.tot, chipResponse.flags);
+    mLabels.addElements(digitPosition, tower.labels);
 
     if (mDebugStream) {
       auto [row, col] = hcalIndex.getRowColFromIndex(towerID);
