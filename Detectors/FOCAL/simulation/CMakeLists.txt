@@ -15,6 +15,7 @@ o2_add_library(FOCALSimulation
     src/SDigitizer.cxx
     src/HCALSimParam.cxx
     src/SiPMResponse.cxx
+    src/HCALDigitizer.cxx
     src/PadSimParam.cxx
     src/HgcrocResponse.cxx
     PUBLIC_LINK_LIBRARIES ROOT::TreePlayer O2::FOCALBase O2::DetectorsBase O2::SimConfig O2::SimulationDataFormat O2::Headers O2::DataFormatsFOCAL O2::FOCALReconstruction
@@ -28,6 +29,7 @@ o2_target_root_dictionary(
     include/FOCALSimulation/SDigitizer.h
     include/FOCALSimulation/HCALSimParam.h
     include/FOCALSimulation/SiPMResponse.h
+    include/FOCALSimulation/HCALDigitizer.h
     include/FOCALSimulation/PadSimParam.h
     include/FOCALSimulation/HgcrocResponse.h)
 

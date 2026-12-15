@@ -83,6 +83,8 @@ class HgcrocResponse
     float mTOTBadHalfFraction{0.f};
     std::string mCalibFileLowRange;
     std::string mCalibFileHighRange;
+    std::string mMappingFile;
+    bool mUseTestBeamMapping{false};
   };
 
   struct ChannelAddress {
@@ -95,13 +97,8 @@ class HgcrocResponse
     int adc = 0;
     int tot = 0;             // 0 = no ToT, otherwise 1 <= ToT <= 4095 (4095 = overflow)
     int toa = 0;             // for now, ToA = 1 if above threshold, 0 otherwise
-    uint8_t flags = 0;       // bit 0: ToT present, bit 1: ADC saturated
+    uint8_t flags = 0;       // Digit::Flag_t bits: kTOTPresent, kADCSaturated (without ToT)
     double noisyCharge = 0.; // charge + noise used in the calculations, for debugging
-  };
-
-  enum ResponseFlags : uint8_t {
-    kTOTPresent = 1 << 0,  // ToT present (tot > 0)
-    kADCSaturated = 1 << 1 // ADC saturated without ToT (adc == ADC max and tot == 0)
   };
 
   template <typename SimParam>

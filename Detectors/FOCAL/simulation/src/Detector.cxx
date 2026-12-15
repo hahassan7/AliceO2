@@ -109,7 +109,7 @@ void Detector::InitializeO2Detector()
   mMedSensECalPix = getMediumID(ID_SIPIX);
 
   // Z position of the back of HCAL in global coordinates, used in ProcessHitsHCAL
-  mHCALBackZ = mGeometry->getFOCALZ0() + (mGeometry->getFOCALSizeZ() / 2 - mGeometry->getHCALSizeZ() / 2) + (mGeometry->getHCALSizeZ() / 2);
+  mHCALBackZ = mGeometry->getFOCALZ0() + (mGeometry->getFOCALSizeZ() / 2);
 }
 
 Bool_t Detector::ProcessHits(FairVolume* v)

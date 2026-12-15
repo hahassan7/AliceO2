@@ -13,12 +13,20 @@
 
 namespace o2::focal::constants
 {
+// Pad constants
 constexpr int PADLAYER_MODULE_NCHANNELS = 72;
 constexpr int PADLAYER_MODULE_NHALVES = 2;
 constexpr int PADS_NLAYERS = 20;
 constexpr int PIXELS_NLAYERS = 2;
 constexpr int PADLAYER_WINDOW_LENGTH = 20;
 constexpr double FOCAL_TIMESAMPLE = 100.; //this is here, becase it is used in Digit.h, but not defined in Constants.h
+
+// HCAL constants
+constexpr int HCAL_NCRUS = 2;
+constexpr int HCAL_NGBTLINKS_PER_CRU = 24;
+constexpr int HCAL_NREADOUTCHIPS = 3;
+constexpr int HCAL_NDATALINKS = 2;
+constexpr int HCAL_NCHANNELS = 36;
 
 } // namespace o2::focal::constants
 
