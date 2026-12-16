@@ -17,6 +17,8 @@
 // If a channel does not have an entry here, it is mapped to (-1,-1) to indicate this.
 //
 // This mapping corresponds to the setup used during the July 2026 HCal test-beam.
+// TODO: row/column convention to be confirmed (where row 0 / col 0 are, front or SiPM-side view).
+// O2 HCALIndex convention: row 0 at the bottom, col 0 on the left (increasing global x), seen from the front.
 
 15	0	0	1	1	0	3
 15	1	0	1	1	0	5

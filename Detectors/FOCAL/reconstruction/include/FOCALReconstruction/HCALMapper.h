@@ -13,9 +13,9 @@ namespace o2::focal
 class HCALMapper
 {
  public:
-  HCALMapper(const std::string mapping);
+  HCALMapper(const std::string& mapping);
 
-  void init(const std::string mapping);
+  void init(const std::string& mapping);
 
   int8_t getRow(int cru, int gbt, int roc, int link, int chn) const;
   int8_t getCol(int cru, int gbt, int roc, int link, int chn) const;

@@ -97,6 +97,8 @@ void HCALDigitizer::process(const std::vector<o2::focal::LabeledSDigit>& sdigits
   const auto hcalIndex = mGeometry->getHCALIndex();
   std::map<int, TowerSignal> hcalTowersXT = applyBoardCrosstalk(hcalTowers, hcalIndex);
 
+  // TODO: implement HCALSimParam::mReadoutAllChannels (also read out empty towers with pedestal + noise)
+
   // Tower loop
   for (const auto& [towerID, tower] : hcalTowersXT) {
 
@@ -145,7 +147,6 @@ std::map<int, HCALDigitizer::TowerSignal> HCALDigitizer::applyBoardCrosstalk(con
 
   auto& param = HCALSimParam::Instance();
   double xt = param.mBoardCrosstalk;
-
 
   // First pass through tower map: reduce each tower's meanPe to account for the photoelectrons lost to crosstalk
   for (const auto& [towerID, tower] : meanPhotoelectrons) {

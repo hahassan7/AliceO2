@@ -7,12 +7,12 @@
 
 using namespace o2::focal;
 
-HCALMapper::HCALMapper(const std::string mapping)
+HCALMapper::HCALMapper(const std::string& mapping)
 {
   init(mapping);
 }
 
-void HCALMapper::init(const std::string mapping)
+void HCALMapper::init(const std::string& mapping)
 {
   if (not std::filesystem::exists(mapping)) {
     LOGF(error, "File '%s' does not exist or can't be opened", mapping);
